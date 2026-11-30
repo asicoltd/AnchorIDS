@@ -30,15 +30,15 @@ def create_baseline_model(model_name: str, num_classes: int, in_node_dim: int = 
     elif model_name == "Edge-GATv2":
         return EdgeGATv2(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=64, heads=4, num_layers=2, num_classes=num_classes, bidir=(False if bidir is None else bidir))
     elif model_name == "E-GraphSAGE":
-        return EGraphSAGE(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=64, num_layers=2, num_classes=num_classes, bidir=(True if bidir is None else bidir))
+        return EGraphSAGE(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=128, num_layers=2, num_classes=num_classes, bidir=(True if bidir is None else bidir))
     elif model_name == "E-GraphSAGE++":
         return EGraphSAGEPlusPlus(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_layers=2, num_classes=num_classes)
     elif model_name == "E-ResGAT":
         return EResGAT(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, heads=6, num_layers=2, num_classes=num_classes)
     elif model_name == "FeCoGraph":
-        return FeCoGraph(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_classes=num_classes)
+        return FeCoGraph(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=32, num_classes=num_classes)
     elif model_name == "TGN-IDS":
-        return TGN_IDS(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_classes=num_classes, temporal_dim=16, num_layers=2)
+        return TGN_IDS(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=32, num_classes=num_classes, temporal_dim=16)
     elif model_name == "3D-IDS":
         return ThreeD_IDS(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_diffusion_layers=2, num_classes=num_classes)
     else:

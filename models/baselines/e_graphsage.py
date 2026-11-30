@@ -41,8 +41,8 @@ class EGraphSAGELayer(MessagePassing):
 class EGraphSAGE(nn.Module):
     """E-GraphSAGE: 2-layer mean-aggr GraphSAGE with [h_u || h_v] readout."""
 
-    def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 64,
-                 num_layers: int = 2, num_classes: int = 10, dropout: float = 0.15,
+    def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 128,
+                 num_layers: int = 2, num_classes: int = 10, dropout: float = 0.2,
                  bidir: bool = True):
         super().__init__()
         self.bidir = bool(bidir)

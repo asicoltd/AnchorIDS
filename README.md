@@ -82,12 +82,12 @@ All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1
 | **AnchorIDS** | **4,693–4,913** | **74.74%** | 44.53% | **83.79%** | 78.78% | **83.63%** | **73.09%** | **96.90%** | 8.01% |
 | E-ResGAT | 24,485–24,975 | 69.26% | 44.80% | 78.08% | **78.93%** | 79.86% | 70.19% | 96.35% | 8.06% |
 | Edge-MLP | 21,765–23,055 | 71.62% | **46.05%** | 75.39% | 78.53% | 78.68% | 70.05% | 96.24% | 7.59% |
-| TGN-IDS | 48,917–49,407 | 69.27% | 39.82% | 76.97% | 76.29% | 76.41% | 67.75% | 94.15% | 9.37% |
 | Edge-GATv2 | 21,573–22,223 | 69.97% | 44.65% | 69.85% | 75.09% | 77.10% | 67.33% | 94.00% | **6.52%** |
-| E-GraphSAGE | 28,037–28,687 | 70.22% | 38.35% | 73.62% | 72.63% | 75.78% | 66.12% | 95.29% | 16.42% |
+| E-GraphSAGE | 105,221–106,511 | 72.23% | 38.17% | 69.61% | 70.93% | 80.26% | 66.24% | 95.15% | 10.52% |
 | E-GraphSAGE++ | 45,653–46,143 | 68.35% | 37.68% | 81.49% | 53.59% | 72.92% | 62.81% | 95.90% | 14.86% |
+| TGN-IDS | 63,398–63,728 | 44.25% | 41.91% | 74.86% | 67.83% | 75.45% | 60.86% | 91.60% | 8.55% |
 | 3D-IDS | 25,109–25,599 | 72.10% | 45.70% | 49.16% | 58.65% | 40.86% | 53.29% | 87.18% | 11.46% |
-| FeCoGraph | 17,573–18,063 | 40.95% | 41.14% | 32.46% | 75.19% | 49.71% | 47.89% | 73.13% | 8.05% |
+| FeCoGraph | 10,149–10,479 | 48.01% | 40.45% | 38.72% | 68.45% | 52.88% | 49.70% | 75.91% | 14.18% |
 
 ### AnchorIDS Operational & Detection Metrics (3-Seed Mean)
 
@@ -104,7 +104,7 @@ Full per-seed JSON logs (including per-class F1 scores) are in [results/anchorid
 
 ## Scope & Limitations
 
-- **Baseline scope:** All 8 baselines in `models/baselines/` (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `tgn_ids.py`, `threed_ids.py`) are evaluated under one unified supervised 10s-snapshot focal-loss protocol (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences (`Edge-MLP` and `Edge-GATv2` are generic baselines; `E-GraphSAGE` and `E-GraphSAGE++` use mean-aggregated edge message passing; `E-ResGAT` uses `6`-head `ELU` GAT with per-layer node residual concatenation and `edge_res` readout; `FeCoGraph` uses edge-augmented `GCNConv` + `GRACE` projection head and contrastive loss in a centralized loop without federated `FedAvg` rounds or line-graph conversion; `TGN-IDS` adapts sinusoidal duration encoding + `GRUCell` node memory to `10s` flow-level snapshots; and `3D-IDS` pairs statistical decorrelation + duration-gated disentanglement with `RK2` Perona-Malik diffusion).
+- **Baseline scope:** All 8 baselines in `models/baselines/` (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `tgn_ids.py`, `threed_ids.py`) are evaluated under one unified supervised 10s-snapshot focal-loss protocol (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences (`Edge-MLP` and `Edge-GATv2` are generic baselines; `E-GraphSAGE` uses `128-D` hidden layers and `dropout=0.2` with mean-aggregated edge message passing; `E-GraphSAGE++` uses dual node+edge MLP updating; `E-ResGAT` uses `6`-head `ELU` GAT with per-layer node residual concatenation and `edge_res` readout; `FeCoGraph` uses `64 -> 32` edge-augmented `GCNConv` + `ELU` projector and label-aware `SupCon` loss (`tau=0.2`) in a centralized loop without federated `FedAvg` rounds or line-graph conversion; `TGN-IDS` adapts `3`-layer `128 -> 64 -> 32` GraphSAGE + sinusoidal duration encoding + `GRUCell` node memory + temporal attention to `10s` flow-level snapshots; and `3D-IDS` pairs statistical decorrelation + duration-gated disentanglement with `RK2` Perona-Malik diffusion).
 - **10-second windowing latency:** Grouping flows into 10-second snapshots enables batched graph inference at `0.399 µs/flow` (CUDA) / `0.4888 µs/flow` (CPU), but introduces up to 10s window-closure latency before classification.
 - **Extreme benign-minority variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
 - **Offline evaluation:** Benchmarks reflect static chronological splits over pre-built NetFlow/IoT graph datasets (`5` datasets × `3` seeds) rather than live streaming packet capture or continual drift adaptation.

@@ -14,9 +14,9 @@ from torch_geometric.utils import scatter
 
 
 class FeCoGraph(nn.Module):
-    """FeCoGraph: 2-layer GCN with edge-augmented node features, projector, and contrastive loss."""
+    """FeCoGraph (Mao et al., IEEE TIFS 2025): 2-layer GCN (64->32), projector (32), and label-aware SupCon (Eq. 12)."""
 
-    def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
+    def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 32,
                  num_classes: int = 10, dropout: float = 0.2, tau: float = 0.2, bidir: bool = False):
         super().__init__()
         self.bidir = bool(bidir)
@@ -28,7 +28,7 @@ class FeCoGraph(nn.Module):
         self.norm1 = nn.BatchNorm1d(2 * hidden_dim)
         self.norm2 = nn.BatchNorm1d(hidden_dim)
         self.proj = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim),
+            nn.Linear(2 * hidden_dim + in_edge_dim, hidden_dim),
             nn.ELU(),
             nn.Linear(hidden_dim, hidden_dim),
         )
@@ -50,19 +50,28 @@ class FeCoGraph(nn.Module):
             h2 = self.norm2(h2)
         return F.relu(h2)
 
-    def _grace_loss(self, z1: torch.Tensor, z2: torch.Tensor, max_nodes: int = 512) -> torch.Tensor:
-        if z1.size(0) < 2:
-            return z1.new_zeros(())
-        if z1.size(0) > max_nodes:
-            idx = torch.randperm(z1.size(0), device=z1.device)[:max_nodes]
-            z1, z2 = z1[idx], z2[idx]
-        p1 = F.normalize(self.proj(z1.float()), dim=-1)
-        p2 = F.normalize(self.proj(z2.float()), dim=-1)
-        sim12 = (p1 @ p2.t()) / self.tau
-        labels = torch.arange(p1.size(0), device=p1.device)
-        return 0.5 * (F.cross_entropy(sim12, labels) + F.cross_entropy(sim12.t(), labels))
+    def _supcon_loss(self, feats: torch.Tensor, y: torch.Tensor, max_samples: int = 512) -> torch.Tensor:
+        if feats.size(0) < 4:
+            return feats.new_zeros(())
+        if feats.size(0) > max_samples:
+            idx = torch.randperm(feats.size(0), device=feats.device)[:max_samples]
+            feats, y = feats[idx], y[idx]
+        z = F.normalize(self.proj(feats.float()), dim=-1)
+        sim = (z @ z.t()) / self.tau
+        n = z.size(0)
+        eye = torch.eye(n, device=z.device, dtype=torch.bool)
+        pos_mask = (y.unsqueeze(0) == y.unsqueeze(1)) & (~eye)
+        valid = pos_mask.sum(dim=1) > 0
+        if not valid.any():
+            return feats.new_zeros(())
+        sim = sim - sim.max(dim=1, keepdim=True).values.detach()
+        exp_sim = torch.exp(sim) * (~eye).float()
+        log_prob = sim - torch.log(exp_sim.sum(dim=1, keepdim=True).clamp(min=1e-8))
+        mean_log_prob_pos = (pos_mask.float() * log_prob).sum(dim=1) / pos_mask.sum(dim=1).clamp(min=1)
+        return -mean_log_prob_pos[valid].mean()
 
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, **kwargs):
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor,
+                y: torch.Tensor = None, **kwargs):
         if x.dim() == 1:
             x = x.unsqueeze(-1)
         if edge_index.numel() == 0 or edge_index.size(1) == 0:
@@ -71,12 +80,10 @@ class FeCoGraph(nn.Module):
         agg_ea = scatter(edge_attr, edge_index[1], dim=0, dim_size=x.size(0), reduce="mean")
         x_in = torch.cat([x, agg_ea], dim=-1)
         h2 = self._encode(x_in, edge_index)
-        if self.training:
-            x_aug = F.dropout(x_in, p=0.2, training=True)
-            h2_aug = self._encode(x_aug, edge_index)
-            self.last_aux_loss = 0.1 * self._grace_loss(h2, h2_aug)
-        else:
-            self.last_aux_loss = None
         u, v = edge_index[0], edge_index[1]
         edge_feats = torch.cat([h2[u], h2[v], edge_attr], dim=-1)
+        if self.training and y is not None:
+            self.last_aux_loss = 0.1 * self._supcon_loss(edge_feats, y)
+        else:
+            self.last_aux_loss = None
         return self.edge_head(edge_feats)
