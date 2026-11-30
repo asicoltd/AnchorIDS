@@ -24,7 +24,7 @@ Code and evaluation logs for **AnchorIDS**, a strict `< 5,000`-parameter spatio-
 pip install -r requirements.txt
 ```
 
-Tested with Python 3.11, PyTorch 2.5.1, PyTorch Geometric 2.6.1, and CUDA 12.4 on an NVIDIA GeForce RTX 3080 Ti (12 GB), as well as Raspberry Pi 4B (4 GB) and Raspberry Pi Zero 2 W (512 MB).
+Tested with Python 3.11, PyTorch 2.5.1, PyTorch Geometric 2.6.1, and CUDA 12.4 on an NVIDIA GeForce RTX 3080 Ti (12 GB).
 
 ## Datasets
 
@@ -47,7 +47,7 @@ Raw datasets are not included due to size. See [DATASET.md](DATASET.md) for down
 python scripts/build_clean_inductive.py --dataset NF-UNSW-NB15
 ```
 
-## Unit Tests & Training
+## Unit Tests, Training, and Inference Benchmark
 
 Verify architecture and loss unit tests (`4,693–4,913` parameters across `C ∈ {5, 10, 13, 15}`):
 
@@ -62,9 +62,20 @@ Train AnchorIDS on a benchmark dataset:
 python scripts/train_anchorids.py --dataset NF-UNSW-NB15 --epochs 50 --patience 10
 ```
 
+Profile batched inference latency and throughput (`C=10`, `32 × 500 = 16,000` flows/step):
+
+```bash
+python scripts/benchmark_inference.py
+```
+
+- **CPU:** `0.4888 µs/flow` (`2.046 M flows/s`, `18.76 KB` FP32 weights)
+- **CUDA (RTX 3080 Ti):** `0.399 µs/flow` (`2.506 M flows/s`, `28.58 MB` peak VRAM)
+
 ## Benchmark Results (5 Datasets × 3 Seeds: `42, 1024, 2025`)
 
 All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1.5, \alpha=0.35$), AdamW, and cosine annealing across 3 seeds (`42, 1024, 2025`) on `Edge-IIoTset`, `NF-UNSW-NB15`, `NF-BoT-IoT`, `NF-CSE-CIC-IDS2018`, and `NF-ToN-IoT`.
+
+### Comparative Macro-F1 Across 8 Reference Baselines
 
 | Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -78,6 +89,26 @@ All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1
 | E-GraphSAGE++ | 45,653–46,143 | 68.35% | 37.68% | 81.49% | 53.59% | 72.92% | 62.81% | 95.90% | 14.86% |
 | FeCoGraph | 15,701–16,191 | 41.44% | 42.87% | 40.59% | 70.77% | 49.07% | 48.95% | 76.63% | 12.60% |
 
-*Baseline notes (`models/baselines.py`): `Edge-MLP` and `Edge-GATv2` are generic tabular/GATv2 baselines; `E-GraphSAGE` and `E-GraphSAGE++` implement mean-aggregated edge message passing; `E-ResGAT` uses directed GAT with edge-residual readout; `FeCoGraph` applies `GCNConv` + `BatchNorm1d` with `edge_attr` concatenated at readout; `TGN-IDS` uses sinusoidal duration encoding (`edge_attr[:, 4]`) over spatial message passing; and `3D-IDS` uses MLP edge disentanglement + Perona-Malik diffusion.*
+### AnchorIDS Operational & Detection Metrics (3-Seed Mean)
 
-Full per-seed JSON logs are in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
+| Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `Edge-IIoTset` | 74.74% | 97.82% | 2.12% | 99.99% | 100.00% | 99.48% | 99.93% |
+| `NF-UNSW-NB15` | 44.53% | 96.59% | 0.07% | 100.00% | 99.97% | 99.27% | 99.72% |
+| `NF-BoT-IoT` | 83.79% | 97.61% | 28.92% | 99.05% | 99.99% | 99.74% | 98.52% |
+| `NF-CSE-CIC-IDS2018` | 78.78% | 99.26% | 0.10% | 99.02% | 97.86% | 99.26% | 94.82% |
+| `NF-ToN-IoT` | 83.63% | 93.20% | 8.86% | 98.91% | 98.60% | 89.08% | 96.37% |
+| **5-Dataset Mean** | **73.09%** | **96.90%** | **8.01%** | **99.39%** | **99.28%** | **97.37%** | **97.87%** |
+
+Full per-seed JSON logs (including per-class F1 scores) are in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
+
+## Scope & Limitations
+
+- **Baseline scope:** All 8 baselines in `models/baselines.py` are unified supervised implementations evaluated on the same 10s directed multigraph snapshots and focal-loss protocol (`Edge-MLP` and `Edge-GATv2` are generic baselines; `E-GraphSAGE` and `E-GraphSAGE++` use mean-aggregated edge message passing; `E-ResGAT` uses directed GAT with edge-residual readout; `FeCoGraph` applies supervised `GCNConv` + `BatchNorm1d` with `edge_attr` at readout rather than federated/contrastive pretraining; `TGN-IDS` uses sinusoidal duration encoding on `edge_attr[:, 4]` without per-node memory state; and `3D-IDS` pairs MLP edge disentanglement with Perona-Malik diffusion).
+- **10-second windowing latency:** Grouping flows into 10-second snapshots enables batched graph inference at `0.399 µs/flow` (CUDA) / `0.4888 µs/flow` (CPU), but introduces up to 10s window-closure latency before classification.
+- **Extreme benign-minority variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
+- **Offline evaluation:** Benchmarks reflect static chronological splits over pre-built NetFlow/IoT graph datasets (`5` datasets × `3` seeds) rather than live streaming packet capture or continual drift adaptation.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
