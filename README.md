@@ -2,6 +2,22 @@
 
 Code and evaluation logs for **AnchorIDS**, a strict `< 5,000`-parameter spatio-temporal graph intrusion detection model combining degree-scaled Graph Attention (`h=22, head_dim=12`), asymmetric flow-degree augmentation, Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`), a causal `[g_mean, g_attn]` macro-snapshot GRU temporal adapter (`d_h=6`), and a 3-prototype Benign hyperspherical cosine head (`K_b=3`, `4,693–4,913` parameters across `C ∈ {5, 10, 13, 15}`), alongside 9 reference IDS baseline implementations.
 
+## Architecture
+
+![AnchorIDS Architecture](assets/anchorids_architecture.png)
+
+### Parameter Breakdown
+
+| Module | Configuration | `C = 5` (`NF-BoT-IoT`) | `C = 10` (`UNSW`, `ToN`) | `C = 13` (`Edge-IIoT`) | `C = 15` (`CIC-IDS2018`) |
+|---|---|---:|---:|---:|---:|
+| `spatial_encoder` | 1L, 1H, `head_dim=12`, `h=22` | 846 | 846 | 846 | 846 |
+| `flow_pooling` | `cat[h_u, h_v, e_15, deg_3]` (`62 -> 22`) | 1,914 | 1,914 | 1,914 | 1,914 |
+| `mfc_film` | `CompactMFC_FiLM` (`film_h=8`, `proto_dim=4`) | 665 | 665 | 665 | 665 |
+| `temporal_adapter` | `GRUCell(44, 6)` + `Linear(6, 22)` + gate | 1,091 | 1,091 | 1,091 | 1,091 |
+| `temp_attn` | `Linear(22, 1)` snapshot attention | 22 | 22 | 22 | 22 |
+| `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, learnable `τ`) | 155 | 265 | 331 | 375 |
+| **Total Trainable Params** | **Strict `< 5,000` budget** | **4,693** | **4,803** | **4,869** | **4,913** |
+
 ## Setup
 
 ```bash
@@ -13,6 +29,19 @@ Tested with Python 3.11, PyTorch 2.5.1, PyTorch Geometric 2.6.1, and CUDA 12.4 o
 ## Datasets
 
 Raw datasets are not included due to size. See [DATASET.md](DATASET.md) for download sources and preprocessing steps.
+
+| Dataset | Snapshots (10s) | Nodes | Total Edges | Test Edges | Classes (`C`) |
+|---|---:|---:|---:|---:|---:|
+| `Edge-IIoTset` | 4,678 | 18 | 40,075 | 7,879 | 13 |
+| `NF-UNSW-NB15` | 8,585 | 45 | 2,361,728 | 509,289 | 10 |
+| `NF-BoT-IoT` | 7,461 | 27 | 5,457,293 | 836,784 | 5 |
+| `NF-ToN-IoT` | 32,898 | 36 | 23,623,388 | 3,841,810 | 10 |
+| `NF-CSE-CIC-IDS2018` | 36,592 | 512 | 19,533,621 | 3,355,493 | 15 |
+| **Total** | **90,214** | **638** | **51,016,105** | **8,551,255** | **15 max** |
+
+- **Directed multigraphs:** Flows are preserved as individual directed edges (`15-D` transport features) with `8-D` node summary features and `3-D` degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`).
+- **10-second windows & burst cap:** Flows are grouped into 10-second windows (`E_max <= 25,000` edges per snapshot).
+- **Chronological splits:** 60% train / 20% validation / 20% test in chronological order without random flow shuffling, with training-only z-score normalization (`norm_stats.json`).
 
 ```bash
 python scripts/build_clean_inductive.py --dataset NF-UNSW-NB15
