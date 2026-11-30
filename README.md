@@ -1,6 +1,6 @@
-# AnchorIDS: Sub-5K Spatio-Temporal Graph Intrusion Detection
+# AnchorIDS: Lightweight Spatio-Temporal Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** is a `< 5,000`-parameter (`4,693–4,913` weights, `18.76 KB` FP32) spatio-temporal graph neural network for multi-class network intrusion detection. Evaluated chronologically across **5 NetFlow/IoT benchmarks** (`51.0M` total flows, `8.55M` test flows) and **3 seeds**, AnchorIDS achieves **73.09% Macro-F1** and **96.90% Flow Accuracy**—outperforming 8 reference IDS baselines (`10.3K–106.5K` parameters) while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
+> **TL;DR:** **AnchorIDS** is a lite model (`< 5K` parameters; `4,693–4,913` weights, `18.76 KB` FP32) for spatio-temporal graph network intrusion detection. Evaluated chronologically across **5 NetFlow/IoT benchmarks** (`51.0M` total flows, `8.55M` test flows) and **3 seeds**, AnchorIDS achieves **73.09% Macro-F1** and **96.90% Flow Accuracy**—outperforming 8 reference IDS baselines (`10.3K–106.5K` parameters) while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
 
 ---
 
@@ -28,7 +28,7 @@ AnchorIDS addresses these with four lightweight mechanisms:
 | `temporal_adapter` | `GRUCell(44, 6)` + `Linear(6, 22)` + gate | 1,091 | 1,091 | 1,091 | 1,091 |
 | `temp_attn` | `Linear(22, 1)` snapshot attention | 22 | 22 | 22 | 22 |
 | `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, learnable `τ`) | 155 | 265 | 331 | 375 |
-| **Total Trainable Params** | **Strict `< 5,000` budget** | **4,693** | **4,803** | **4,869** | **4,913** |
+| **Total Trainable Params** | **All modules combined** | **4,693** | **4,803** | **4,869** | **4,913** |
 
 ---
 
