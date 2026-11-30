@@ -1,0 +1,7 @@
+torch>=2.5.0
+torch-geometric>=2.6.0
+numpy>=1.26.0
+polars>=1.0.0
+scikit-learn>=1.4.0
+scipy>=1.12.0
+tqdm>=4.66.0

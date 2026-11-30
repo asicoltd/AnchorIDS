@@ -1,0 +1,31 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Raw & preprocessed datasets (4.6+ GB — see DATASET.md for download & build instructions)
+datasets/
+*.pkl
+*.csv
+*.h5
+*.parquet
+
+# LaTeX build artifacts & internal drafts
+tifs_paper/
+*.aux
+*.log
+*.blg
+*.synctex.gz
+scratch/
+
+# Ad-hoc local SSH / hardware debug scripts
+scripts/debug_paramiko.py
+scripts/diagnose_ssh.py
+scripts/check_rpi.py
+scripts/test_rpi_conn.py
+scripts/test_transport.py
+scripts/test_scatter_pi.py
+scripts/test_torch_pi.py
