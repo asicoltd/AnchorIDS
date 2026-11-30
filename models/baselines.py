@@ -287,28 +287,31 @@ class EResGATConv(MessagePassing):
 
 
 class EResGAT(nn.Module):
-    """E-ResGAT variant: F.elu, unscaled attention, no LayerNorm, no node residual, directed MP."""
+    """E-ResGAT (Chang & Branco 2021): 6-head ELU GAT, no dropout, per-layer node residual + edge_res readout."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
-                 heads: int = 4, num_layers: int = 2, num_classes: int = 10,
-                 dropout: float = 0.1, bidir: bool = False):
+                 heads: int = 6, num_layers: int = 2, num_classes: int = 10,
+                 dropout: float = 0.0, bidir: bool = False):
         super().__init__()
         self.bidir = bool(bidir)
         self.dropout = dropout
         self.node_init = nn.Sequential(
             nn.Linear(in_node_dim, hidden_dim),
             nn.ELU(),
-            nn.Dropout(dropout),
         )
+        self.node_res_proj = nn.Linear(in_node_dim, hidden_dim)
         self.convs = nn.ModuleList([
             EResGATConv(hidden_dim, in_edge_dim, hidden_dim // heads, heads=heads, dropout=dropout)
+            for _ in range(num_layers)
+        ])
+        self.layer_res_fuse = nn.ModuleList([
+            nn.Linear(2 * hidden_dim, hidden_dim)
             for _ in range(num_layers)
         ])
         self.edge_res = nn.Linear(in_edge_dim, hidden_dim)
         self.classifier = nn.Sequential(
             nn.Linear(3 * hidden_dim, hidden_dim),
             nn.ELU(),
-            nn.Dropout(dropout),
             nn.Linear(hidden_dim, num_classes),
         )
 
@@ -316,9 +319,10 @@ class EResGAT(nn.Module):
         if edge_index.numel() == 0 or edge_index.size(1) == 0:
             return x.new_zeros(0, self.classifier[-1].out_features)
         h = self.node_init(x)
-        for conv in self.convs:
-            h = F.elu(conv(h, edge_index, edge_attr))
-            h = F.dropout(h, p=self.dropout, training=self.training)
+        h_orig = self.node_res_proj(x)
+        for conv, fuse in zip(self.convs, self.layer_res_fuse):
+            h_attn = F.elu(conv(h, edge_index, edge_attr))
+            h = F.elu(fuse(torch.cat([h_attn, h_orig], dim=-1)))
         u, v = edge_index[0], edge_index[1]
         e_res = F.elu(self.edge_res(edge_attr))
         z_uv = torch.cat([h[u], h[v], e_res], dim=-1)
@@ -326,20 +330,27 @@ class EResGAT(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 6. FeCoGraph (GCNConv + BatchNorm1d + edge_attr readout)
+# 6. FeCoGraph (GRACE 2-layer GCN + projection head + contrastive loss)
 # ---------------------------------------------------------------------------
 class FeCoGraph(nn.Module):
-    """GCN-based flow baseline (BatchNorm1d, ReLU, directed, edge_attr concatenated at readout)."""
+    """FeCoGraph (GRACE-style 2-layer GCN with edge-augmented node features, projection head, and contrastive loss)."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
-                 num_classes: int = 10, dropout: float = 0.2, bidir: bool = False):
+                 num_classes: int = 10, dropout: float = 0.2, tau: float = 0.2, bidir: bool = False):
         super().__init__()
         self.bidir = bool(bidir)
-        self.node_proj = nn.Linear(in_node_dim, hidden_dim)
-        self.conv1 = GCNConv(hidden_dim, 2 * hidden_dim)
+        self.tau = tau
+        self.last_aux_loss = None
+        in_c = in_node_dim + in_edge_dim
+        self.conv1 = GCNConv(in_c, 2 * hidden_dim)
         self.conv2 = GCNConv(2 * hidden_dim, hidden_dim)
         self.norm1 = nn.BatchNorm1d(2 * hidden_dim)
         self.norm2 = nn.BatchNorm1d(hidden_dim)
+        self.proj = nn.Sequential(
+            nn.Linear(hidden_dim, hidden_dim),
+            nn.ELU(),
+            nn.Linear(hidden_dim, hidden_dim),
+        )
         self.dropout = nn.Dropout(dropout)
         self.edge_head = nn.Sequential(
             nn.Linear(2 * hidden_dim + in_edge_dim, hidden_dim),
@@ -348,20 +359,43 @@ class FeCoGraph(nn.Module):
             nn.Linear(hidden_dim, num_classes),
         )
 
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, **kwargs):
-        if x.dim() == 1:
-            x = x.unsqueeze(-1)
-        if edge_index.numel() == 0 or edge_index.size(1) == 0:
-            return x.new_zeros(0, self.edge_head[-1].out_features)
-        h = F.relu(self.node_proj(x))
-        h1 = self.conv1(h, edge_index)
+    def _encode(self, x_in: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        h1 = self.conv1(x_in, edge_index)
         if h1.size(0) > 1:
             h1 = self.norm1(h1)
         h1 = self.dropout(F.relu(h1))
         h2 = self.conv2(h1, edge_index)
         if h2.size(0) > 1:
             h2 = self.norm2(h2)
-        h2 = self.dropout(F.relu(h2))
+        return F.relu(h2)
+
+    def _grace_loss(self, z1: torch.Tensor, z2: torch.Tensor, max_nodes: int = 512) -> torch.Tensor:
+        if z1.size(0) < 2:
+            return z1.new_zeros(())
+        if z1.size(0) > max_nodes:
+            idx = torch.randperm(z1.size(0), device=z1.device)[:max_nodes]
+            z1, z2 = z1[idx], z2[idx]
+        p1 = F.normalize(self.proj(z1.float()), dim=-1)
+        p2 = F.normalize(self.proj(z2.float()), dim=-1)
+        sim12 = (p1 @ p2.t()) / self.tau
+        labels = torch.arange(p1.size(0), device=p1.device)
+        return 0.5 * (F.cross_entropy(sim12, labels) + F.cross_entropy(sim12.t(), labels))
+
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, **kwargs):
+        if x.dim() == 1:
+            x = x.unsqueeze(-1)
+        if edge_index.numel() == 0 or edge_index.size(1) == 0:
+            self.last_aux_loss = None
+            return x.new_zeros(0, self.edge_head[-1].out_features)
+        agg_ea = scatter(edge_attr, edge_index[1], dim=0, dim_size=x.size(0), reduce="mean")
+        x_in = torch.cat([x, agg_ea], dim=-1)
+        h2 = self._encode(x_in, edge_index)
+        if self.training:
+            x_aug = F.dropout(x_in, p=0.2, training=True)
+            h2_aug = self._encode(x_aug, edge_index)
+            self.last_aux_loss = 0.1 * self._grace_loss(h2, h2_aug)
+        else:
+            self.last_aux_loss = None
         u, v = edge_index[0], edge_index[1]
         edge_feats = torch.cat([h2[u], h2[v], edge_attr], dim=-1)
         return self.edge_head(edge_feats)
@@ -405,13 +439,15 @@ class TGNSpatialConv(MessagePassing):
 
 
 class TGN_IDS(nn.Module):
-    """Time-encoded GNN baseline using sinusoidal encoding on flow duration (edge_attr[:, 4])."""
+    """TGN-IDS: Sinusoidal duration encoding (edge_attr[:, 4]) + GRUCell node memory + spatial message passing."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  num_classes: int = 10, temporal_dim: int = 16, num_layers: int = 2,
                  dropout: float = 0.1, bidir: bool = False):
         super().__init__()
         self.bidir = bool(bidir)
+        self.hidden_dim = hidden_dim
+        self.last_h_next = None
         self.node_proj = nn.Sequential(
             nn.Linear(in_node_dim, hidden_dim),
             nn.ReLU(),
@@ -424,6 +460,8 @@ class TGN_IDS(nn.Module):
         )
         self.temporal_enc = TemporalEncoding(temporal_dim)
         self.time_fusion = nn.Linear(hidden_dim + temporal_dim, hidden_dim)
+        self.mem_gru = nn.GRUCell(hidden_dim, hidden_dim)
+        self.mem_fuse = nn.Linear(2 * hidden_dim, hidden_dim)
         self.convs = nn.ModuleList([
             TGNSpatialConv(hidden_dim, hidden_dim, hidden_dim, dropout=dropout)
             for _ in range(num_layers)
@@ -435,14 +473,25 @@ class TGN_IDS(nn.Module):
             nn.Linear(hidden_dim, num_classes),
         )
 
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, **kwargs):
+    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor,
+                h_prev: torch.Tensor = None, **kwargs):
         if edge_index.numel() == 0 or edge_index.size(1) == 0:
             return x.new_zeros(0, self.classifier[-1].out_features)
         h = self.node_proj(x)
         e = self.edge_proj(edge_attr)
-        # Encode flow duration (col 4)
         t_feat = self.temporal_enc(edge_attr[:, 4])
         e_temp = F.relu(self.time_fusion(torch.cat([e, t_feat], dim=-1)))
+
+        # Causal node memory update from incoming temporal messages
+        msg_in = scatter(e_temp.float(), edge_index[1], dim=0, dim_size=x.size(0), reduce="mean")
+        if h_prev is None or h_prev.numel() == 0:
+            mem_init = torch.zeros(x.size(0), self.hidden_dim, device=x.device, dtype=torch.float32)
+        else:
+            mem_init = h_prev.float().mean(dim=0, keepdim=True).expand(x.size(0), self.hidden_dim).contiguous()
+        mem_node = self.mem_gru(msg_in, mem_init).to(h.dtype)
+        self.last_h_next = mem_node.mean(dim=0, keepdim=True).detach()
+        h = F.relu(self.mem_fuse(torch.cat([h, mem_node], dim=-1)))
+
         for conv in self.convs:
             h = conv(h, edge_index, e_temp)
         u, v = edge_index[0], edge_index[1]
@@ -451,47 +500,54 @@ class TGN_IDS(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 8. 3D-IDS (edge disentanglement MLP + Perona-Malik diffusion)
+# 8. 3D-IDS (Statistical + Representational Disentanglement & RK2 PM Diffusion)
 # ---------------------------------------------------------------------------
 class PeronaMalikDiffusionConv(MessagePassing):
-    """Perona-Malik anisotropic diffusion layer:
-    aggr='add', F.relu, NO LayerNorm inside PM diffusion."""
+    """Continuous Perona-Malik anisotropic diffusion (Eqs. 16-17, sigma(r)=exp(-|r|)) integrated with RK2."""
 
     def __init__(self, hidden_dim: int, k_param: float = 1.0, tau: float = 0.5, dropout: float = 0.1):
         super().__init__(aggr="add")
         self.k_param = k_param
         self.tau = tau
         self.dropout = dropout
+        self.lin_k = nn.Linear(hidden_dim, hidden_dim, bias=False)
         self.lin_diff = nn.Linear(hidden_dim, hidden_dim)
+
+    def _pm_step(self, x: torch.Tensor, edge_index: torch.Tensor) -> torch.Tensor:
+        z = self.lin_k(x)
+        diff_out = self.propagate(edge_index, x=z)
+        return self.lin_diff(diff_out)
 
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor):
         if edge_index.numel() == 0 or edge_index.size(1) == 0:
             return x
-        diff_out = self.propagate(edge_index, x=x)
-        new_x = x + self.tau * F.relu(self.lin_diff(diff_out))
+        k1 = self._pm_step(x, edge_index)
+        k2 = self._pm_step(x + 0.5 * self.tau * k1, edge_index)
+        new_x = x + self.tau * F.relu(k2)
         return F.dropout(new_x, p=self.dropout, training=self.training)
 
     def message(self, x_i: torch.Tensor, x_j: torch.Tensor) -> torch.Tensor:
-        diff = x_j - x_i
-        dist_sq = torch.sum(diff ** 2, dim=-1, keepdim=True)
-        coeff = 1.0 / (1.0 + dist_sq / (self.k_param ** 2 + 1e-6))
+        diff = (x_j - x_i) / (self.k_param + 1e-6)
+        coeff = torch.exp(-diff.abs().clamp(max=10.0))
         return coeff * diff
 
 
 class ThreeD_IDS(nn.Module):
-    """Disentangled edge MLP + Perona-Malik diffusion IDS baseline."""
+    """3D-IDS: Statistical decorrelation + duration-gated representational disentanglement + RK2 PM diffusion."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  num_diffusion_layers: int = 2, num_classes: int = 10,
                  dropout: float = 0.1, bidir: bool = False):
         super().__init__()
         self.bidir = bool(bidir)
+        self.last_aux_loss = None
         self.edge_disentangle = nn.Sequential(
             nn.Linear(in_edge_dim, hidden_dim),
             nn.LayerNorm(hidden_dim),
             nn.LeakyReLU(0.2),
             nn.Linear(hidden_dim, hidden_dim),
         )
+        self.dur_gate = nn.Linear(1, hidden_dim)
         self.node_proj = nn.Sequential(
             nn.Linear(in_node_dim, hidden_dim),
             nn.LayerNorm(hidden_dim),
@@ -510,12 +566,29 @@ class ThreeD_IDS(nn.Module):
             nn.Linear(hidden_dim, num_classes),
         )
 
+    def _stat_decorr_loss(self, e_dis: torch.Tensor) -> torch.Tensor:
+        if e_dis.size(0) < 4:
+            return e_dis.new_zeros(())
+        z = e_dis.float()
+        z = z - z.mean(dim=0, keepdim=True)
+        std = z.std(dim=0, keepdim=True).clamp(min=1e-4)
+        zn = z / std
+        corr = (zn.t() @ zn) / max(1, zn.size(0) - 1)
+        eye = torch.eye(corr.size(0), device=corr.device, dtype=corr.dtype)
+        return ((corr * (1.0 - eye)) ** 2).mean()
+
     def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, **kwargs):
         if edge_index.numel() == 0 or edge_index.size(1) == 0:
+            self.last_aux_loss = None
             return x.new_zeros(0, self.classifier[-1].out_features)
-        e_dis = self.edge_disentangle(edge_attr)
+        e_stat = self.edge_disentangle(edge_attr)
+        # Duration-aware representational disentanglement gate
+        e_dis = e_stat * torch.sigmoid(self.dur_gate(edge_attr[:, 4:5]))
+        if self.training:
+            self.last_aux_loss = 0.05 * self._stat_decorr_loss(e_stat)
+        else:
+            self.last_aux_loss = None
         h = self.node_proj(x)
-        # Fuse initial node projection with incident mean disentangled edge features
         agg_e = scatter(e_dis, edge_index[1], dim=0, dim_size=x.size(0), reduce="mean")
         h = F.relu(self.edge_to_node_fuse(torch.cat([h, agg_e], dim=-1)))
         for diff in self.diffusion_layers:
@@ -536,7 +609,7 @@ def create_baseline_model(model_name: str, num_classes: int, in_node_dim: int = 
     elif model_name == "E-GraphSAGE++":
         return EGraphSAGEPlusPlus(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_layers=2, num_classes=num_classes)
     elif model_name == "E-ResGAT":
-        return EResGAT(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, heads=4, num_layers=2, num_classes=num_classes)
+        return EResGAT(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, heads=6, num_layers=2, num_classes=num_classes)
     elif model_name == "FeCoGraph":
         return FeCoGraph(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_classes=num_classes)
     elif model_name == "TGN-IDS":
