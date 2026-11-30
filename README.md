@@ -1,12 +1,24 @@
-# AnchorIDS
+# AnchorIDS: Sub-5K Spatio-Temporal Graph Intrusion Detection
 
-Code and evaluation logs for **AnchorIDS**, a strict `< 5,000`-parameter spatio-temporal graph intrusion detection model combining degree-scaled Graph Attention (`h=22, head_dim=12`), asymmetric flow-degree augmentation, Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`), a causal `[g_mean, g_attn]` macro-snapshot GRU temporal adapter (`d_h=6`), and a 3-prototype Benign hyperspherical cosine head (`K_b=3`, `4,693–4,913` parameters across `C ∈ {5, 10, 13, 15}`), alongside 8 reference IDS baseline implementations.
+> **TL;DR:** **AnchorIDS** is a `< 5,000`-parameter (`4,693–4,913` weights, `18.76 KB` FP32) spatio-temporal graph neural network for multi-class network intrusion detection. Evaluated chronologically across **5 NetFlow/IoT benchmarks** (`51.0M` total flows, `8.55M` test flows) and **3 seeds**, AnchorIDS achieves **73.09% Macro-F1** and **96.90% Flow Accuracy**—outperforming 8 reference IDS baselines (`10.3K–106.5K` parameters) while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
 
-## Architecture
+---
+
+## 1. Problem & Core Design
+
+Real-world network intrusion detection faces three simultaneous constraints: **extreme class imbalance** (rare attacks buried in benign traffic), **strict edge/memory budgets** on embedded gateways, and **zero-leakage chronological deployment** where random flow shuffling is invalid.
+
+AnchorIDS addresses these with four lightweight mechanisms:
+1. **Degree-Scaled Spatial GAT (`h=22, head_dim=12`):** Captures local host-interaction structure in a single message-passing layer without deep over-smoothing.
+2. **Asymmetric Flow-Degree Pooling (`62 -> 22`):** Concatenates endpoint embeddings (`h_u, h_v`), `15-D` transport features, and `3-D` directed degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) to distinguish scanners, DDoS sources, and normal clients.
+3. **Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`) + Causal GRU (`d_h=6`):** Modulates flow representations using snapshot context (`[g_mean, g_attn]`) across consecutive 10-second windows.
+4. **3-Prototype Benign Hyperspherical Cosine Head (`K_b=3`):** Models multi-modal benign traffic using 3 learnable prototypes with a learnable temperature `τ` and Continuous Power-Law Focal Loss (`γ=1.5, α=0.35`).
+
+---
+
+## 2. Architecture & Parameter Budget
 
 ![AnchorIDS Architecture](assets/anchorids_architecture.png)
-
-### Parameter Breakdown
 
 | Module | Configuration | `C = 5` (`NF-BoT-IoT`) | `C = 10` (`UNSW`, `ToN`) | `C = 13` (`Edge-IIoT`) | `C = 15` (`CIC-IDS2018`) |
 |---|---|---:|---:|---:|---:|
@@ -18,17 +30,11 @@ Code and evaluation logs for **AnchorIDS**, a strict `< 5,000`-parameter spatio-
 | `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, learnable `τ`) | 155 | 265 | 331 | 375 |
 | **Total Trainable Params** | **Strict `< 5,000` budget** | **4,693** | **4,803** | **4,869** | **4,913** |
 
-## Setup
+---
 
-```bash
-pip install -r requirements.txt
-```
+## 3. Datasets & Evaluation Protocol
 
-Tested with Python 3.11, PyTorch 2.5.1, PyTorch Geometric 2.6.1, and CUDA 12.4 on an NVIDIA GeForce RTX 3080 Ti (12 GB).
-
-## Datasets
-
-Raw datasets are not included due to size. See [DATASET.md](DATASET.md) for download sources and preprocessing steps.
+All experiments use **directed multigraphs** grouped into 10-second windows (`E_max <= 25,000` edges/snapshot) and **strict chronological 60% train / 20% validation / 20% test splits** with training-only z-score normalization (`norm_stats.json`). See [DATASET.md](DATASET.md) for download links and preprocessing instructions.
 
 | Dataset | Snapshots (10s) | Nodes | Total Edges | Test Edges | Classes (`C`) |
 |---|---:|---:|---:|---:|---:|
@@ -39,51 +45,27 @@ Raw datasets are not included due to size. See [DATASET.md](DATASET.md) for down
 | `NF-CSE-CIC-IDS2018` | 36,592 | 512 | 19,533,621 | 3,355,493 | 15 |
 | **Total** | **90,214** | **638** | **51,016,105** | **8,551,255** | **15 max** |
 
-- **Directed multigraphs:** Flows are preserved as individual directed edges (`15-D` transport features) with `8-D` node summary features and `3-D` degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`).
-- **10-second windows & burst cap:** Flows are grouped into 10-second windows (`E_max <= 25,000` edges per snapshot).
-- **Chronological splits:** 60% train / 20% validation / 20% test in chronological order without random flow shuffling, with training-only z-score normalization (`norm_stats.json`).
+---
 
-```bash
-python scripts/build_clean_inductive.py --dataset NF-UNSW-NB15
-```
+## 4. Benchmark Results (5 Datasets × 3 Seeds: `42, 1024, 2025`)
 
-## Unit Tests, Training, and Inference Benchmark
+All 9 models are trained under the identical Continuous Power-Law Focal Loss ($\gamma=1.5, \alpha=0.35$), `AdamW`, and cosine annealing protocol.
 
-Verify architecture and loss unit tests (`4,693–4,913` parameters across `C ∈ {5, 10, 13, 15}`):
+### 4.1 Parameter Efficiency & Overall Ranking
 
-```bash
-python scripts/test_anchorids_unit.py
-python scripts/test_loss_unit.py
-```
+![Parameter Efficiency Pareto Frontier](assets/chart_pareto_efficiency.png)
 
-Train AnchorIDS on a benchmark dataset:
+![Overall 5-Dataset Mean Macro-F1](assets/chart_overall_macro_f1.png)
 
-```bash
-python scripts/train_anchorids.py --dataset NF-UNSW-NB15 --epochs 50 --patience 10
-```
+![Overall 5-Dataset Mean Flow Accuracy](assets/chart_overall_accuracy.png)
 
-Profile batched inference latency and throughput (`C=10`, `32 × 500 = 16,000` flows/step):
+![Overall 5-Dataset Mean False Alarm Rate](assets/chart_overall_far.png)
 
-```bash
-python scripts/benchmark_inference.py
-```
+### 4.2 Per-Dataset & Summary Comparison
 
-- **CPU:** `0.4888 µs/flow` (`2.046 M flows/s`, `18.76 KB` FP32 weights)
-- **CUDA (RTX 3080 Ti):** `0.399 µs/flow` (`2.506 M flows/s`, `28.58 MB` peak VRAM)
+![Per-Dataset Macro-F1 Comparison](assets/chart_per_dataset_f1.png)
 
-## Benchmark Results (5 Datasets × 3 Seeds: `42, 1024, 2025`)
-
-All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1.5, \alpha=0.35$), AdamW, and cosine annealing across 3 seeds (`42, 1024, 2025`) on `Edge-IIoTset`, `NF-UNSW-NB15`, `NF-BoT-IoT`, `NF-CSE-CIC-IDS2018`, and `NF-ToN-IoT`.
-
-![Parameter Efficiency & Overall Ranking](assets/benchmark_pareto.png)
-
-![Multi-Metric Benchmark Across All 9 Models](assets/benchmark_metrics_comparison.png)
-
-![Per-Dataset Macro-F1 Comparison](assets/benchmark_per_dataset.png)
-
-### Comparative Macro-F1 Across 8 Reference Baselines
-
-| Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro F1** | **Acc** | **FAR** |
+| Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro-F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **AnchorIDS** | **4,693–4,913** | **74.74%** | 44.53% | **83.79%** | 78.78% | **83.63%** | **73.09%** | **96.90%** | 8.01% |
 | E-ResGAT | 24,485–24,975 | 69.26% | 44.80% | 78.08% | **78.93%** | 79.86% | 70.19% | 96.35% | 8.06% |
@@ -95,9 +77,9 @@ All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1
 | 3D-IDS | 25,109–25,599 | 72.10% | 45.70% | 49.16% | 58.65% | 40.86% | 53.29% | 87.18% | 11.46% |
 | FeCoGraph | 10,149–10,479 | 48.01% | 40.45% | 38.72% | 68.45% | 52.88% | 49.70% | 75.91% | 14.18% |
 
-### AnchorIDS Operational & Detection Metrics (3-Seed Mean)
+### 4.3 AnchorIDS Operational & Detection Metrics (3-Seed Mean)
 
-![AnchorIDS Operational & Detection Metrics](assets/benchmark_anchorids_operational.png)
+![AnchorIDS Operational & Detection Metrics](assets/chart_anchorids_operational.png)
 
 | Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -108,15 +90,42 @@ All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1
 | `NF-ToN-IoT` | 83.63% | 93.20% | 8.86% | 98.91% | 98.60% | 89.08% | 96.37% |
 | **5-Dataset Mean** | **73.09%** | **96.90%** | **8.01%** | **99.39%** | **99.28%** | **97.37%** | **97.87%** |
 
-Full per-seed JSON logs (including per-class F1 scores) are in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
+Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
 
-## Scope & Limitations
+---
 
-- **Baseline scope:** All 8 baselines in `models/baselines/` (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `tgn_ids.py`, `threed_ids.py`) are evaluated under one unified supervised 10s-snapshot focal-loss protocol (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences (`Edge-MLP` and `Edge-GATv2` are generic baselines; `E-GraphSAGE` uses `128-D` hidden layers and `dropout=0.2` with mean-aggregated edge message passing; `E-GraphSAGE++` uses dual node+edge MLP updating; `E-ResGAT` uses `6`-head `ELU` GAT with per-layer node residual concatenation and `edge_res` readout; `FeCoGraph` uses `64 -> 32` edge-augmented `GCNConv` + `ELU` projector and label-aware `SupCon` loss (`tau=0.2`) in a centralized loop without federated `FedAvg` rounds or line-graph conversion; `TGN-IDS` adapts `3`-layer `128 -> 64 -> 32` GraphSAGE + sinusoidal duration encoding + `GRUCell` node memory + temporal attention to `10s` flow-level snapshots; and `3D-IDS` pairs statistical decorrelation + duration-gated disentanglement with `RK2` Perona-Malik diffusion).
-- **10-second windowing latency:** Grouping flows into 10-second snapshots enables batched graph inference at `0.399 µs/flow` (CUDA) / `0.4888 µs/flow` (CPU), but introduces up to 10s window-closure latency before classification.
-- **Extreme benign-minority variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
-- **Offline evaluation:** Benchmarks reflect static chronological splits over pre-built NetFlow/IoT graph datasets (`5` datasets × `3` seeds) rather than live streaming packet capture or continual drift adaptation.
+## 5. Quickstart & Reproducibility
 
-## License
+**Environment:** Python 3.11, PyTorch 2.5.1, PyTorch Geometric 2.6.1, CUDA 12.4 (tested on NVIDIA GeForce RTX 3080 Ti 12 GB).
 
-MIT — see [LICENSE](LICENSE).
+```bash
+# 1. Install dependencies
+pip install -r requirements.txt
+
+# 2. Run architecture & loss unit tests
+python scripts/test_anchorids_unit.py
+python scripts/test_loss_unit.py
+
+# 3. Build chronological graph snapshots (example: NF-UNSW-NB15)
+python scripts/build_clean_inductive.py --dataset NF-UNSW-NB15
+
+# 4. Train AnchorIDS
+python scripts/train_anchorids.py --dataset NF-UNSW-NB15 --epochs 50 --patience 10
+
+# 5. Profile batched inference latency (32 x 500 = 16,000 flows/step, C=10)
+python scripts/benchmark_inference.py
+```
+
+**Measured Throughput (`scripts/benchmark_inference.py`):**
+- **CPU:** `0.4888 µs/flow` (`2.046 M flows/s`, `18.76 KB` FP32 weights)
+- **CUDA (RTX 3080 Ti):** `0.399 µs/flow` (`2.506 M flows/s`, `28.58 MB` peak VRAM)
+
+---
+
+## 6. Scope, Limitations & License
+
+- **Unified Baseline Protocol:** All 8 baselines in `models/baselines/` (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `tgn_ids.py`, `threed_ids.py`) are trained under the same supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences.
+- **Windowing Latency:** 10-second snapshot grouping enables `0.399 µs/flow` batched GPU inference, at the cost of up to 10s window-closure latency.
+- **Benign-Minority Variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
+- **Offline Evaluation:** Benchmarks use static chronological splits rather than live streaming packet capture.
+- **License:** MIT — see [LICENSE](LICENSE).
