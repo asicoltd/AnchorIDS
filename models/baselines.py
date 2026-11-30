@@ -8,9 +8,8 @@ Reference graph and tabular IDS baseline implementations:
   4. E-GraphSAGE++
   5. E-ResGAT
   6. FeCoGraph
-  7. E-GraphSAGE+CausalGRU
-  8. TGN-IDS
-  9. 3D-IDS
+  7. TGN-IDS
+  8. 3D-IDS
 """
 
 import torch
@@ -27,7 +26,6 @@ ALL_BASELINE_NAMES = [
     "E-GraphSAGE++",
     "E-ResGAT",
     "FeCoGraph",
-    "E-GraphSAGE+CausalGRU",
     "TGN-IDS",
     "3D-IDS",
 ]
@@ -120,7 +118,7 @@ class EdgeGATv2(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 3. E-GraphSAGE (Paper-: E-ResGAT_Chang2021.pdf Sec. 3.2 Eqs. 2-4)
+# 3. E-GraphSAGE (Lo et al. 2022, mean-aggr edge message passing)
 # ---------------------------------------------------------------------------
 class EGraphSAGELayer(MessagePassing):
     """Edge-conditioned GraphSAGE layer with aggr='mean' and F.relu (no LayerNorm)."""
@@ -142,7 +140,7 @@ class EGraphSAGELayer(MessagePassing):
 
 
 class EGraphSAGE(nn.Module):
-    """Paper-E-GraphSAGE: F.relu, no LayerNorm, no node residual, z_uv=[h_u||h_v]."""
+    """E-GraphSAGE baseline: F.relu, no LayerNorm, no node residual, z_uv=[h_u||h_v]."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 64,
                  num_layers: int = 2, num_classes: int = 10, dropout: float = 0.15,
@@ -174,7 +172,7 @@ class EGraphSAGE(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 4. E-GraphSAGE++ (Exact Other Models To Compete/E-GraphSAGE++/model.py)
+# 4. E-GraphSAGE++ (per-hop edge-updated GraphSAGE)
 # ---------------------------------------------------------------------------
 class EGraphSAGEPlusPlusConv(MessagePassing):
     def __init__(self, in_node_dim: int, in_edge_dim: int, out_node_dim: int,
@@ -206,7 +204,7 @@ class EGraphSAGEPlusPlusConv(MessagePassing):
 
 
 class EGraphSAGEPlusPlus(nn.Module):
-    """Exact Other Models To Compete/E-GraphSAGE++/model.py (no LN, no residuals, directed)."""
+    """Per-hop edge-updated GraphSAGE baseline (directed, ReLU, no LayerNorm)."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  num_layers: int = 2, num_classes: int = 10, dropout: float = 0.1,
@@ -247,10 +245,10 @@ class EGraphSAGEPlusPlus(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 5. E-ResGAT (E-ResGAT_Chang2021.pdf & Other Models To Compete/E-ResGAT/model.py)
+# 5. E-ResGAT (directed GAT + edge residual readout)
 # ---------------------------------------------------------------------------
 class EResGATConv(MessagePassing):
-    """Paper-E-ResGAT layer fixing ONLY dead lin_edge & empty-edge guard.
+    """E-ResGAT attention layer with edge-feature conditioning and empty-edge guard.
     Keeps unscaled attention (no /sqrt(d)), no LayerNorm, no additive node residual."""
 
     def __init__(self, in_node_dim: int, in_edge_dim: int, out_dim: int,
@@ -289,7 +287,7 @@ class EResGATConv(MessagePassing):
 
 
 class EResGAT(nn.Module):
-    """Paper-E-ResGAT: F.elu, unscaled attn, no LN, no node residual, directed MP."""
+    """E-ResGAT variant: F.elu, unscaled attention, no LayerNorm, no node residual, directed MP."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  heads: int = 4, num_layers: int = 2, num_classes: int = 10,
@@ -328,10 +326,10 @@ class EResGAT(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 6. FeCoGraph (Exact Other Models To Compete/FeCoGraph/model.py)
+# 6. FeCoGraph (GCNConv + BatchNorm1d + edge_attr readout)
 # ---------------------------------------------------------------------------
 class FeCoGraph(nn.Module):
-    """Exact Other Models To Compete/FeCoGraph/model.py: BatchNorm1d, F.relu, no skip, directed."""
+    """GCN-based flow baseline (BatchNorm1d, ReLU, directed, edge_attr concatenated at readout)."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  num_classes: int = 10, dropout: float = 0.2, bidir: bool = False):
@@ -370,69 +368,7 @@ class FeCoGraph(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 7. E-GraphSAGE+CausalGRU (Paper-E-GraphSAGE + genuine GRUCell)
-# ---------------------------------------------------------------------------
-class EGraphSAGE_CausalGRU(nn.Module):
-    """Genuine snapshot edge_batch GRUCell + detached h_prev over E-GraphSAGE."""
-
-    def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 56,
-                 d_h: int = 16, num_classes: int = 10, dropout: float = 0.1, bidir: bool = True):
-        super().__init__()
-        self.bidir = bool(bidir)
-        self.hidden_dim = hidden_dim
-        self.d_h = d_h
-        self.spatial = EGraphSAGE(
-            in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=hidden_dim,
-            num_layers=2, num_classes=hidden_dim, dropout=dropout, bidir=self.bidir,
-        )
-        # Keep ReLU without adding invented LayerNorm/GELU
-        self.spatial.edge_head[-1] = nn.Sequential(
-            nn.Linear(hidden_dim, hidden_dim),
-            nn.ReLU(),
-        )
-        self.gru = nn.GRUCell(hidden_dim, d_h)
-        self.temp_proj = nn.Linear(d_h, hidden_dim)
-        self.residual_gate = nn.Parameter(torch.tensor(-2.0))
-        self.classifier = nn.Linear(hidden_dim, num_classes)
-
-    def forward_temporal(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor,
-                         edge_batch: torch.Tensor = None, h_prev: torch.Tensor = None, num_g: int = None):
-        if edge_index.numel() == 0 or edge_index.size(1) == 0:
-            return x.new_zeros(0, self.classifier.out_features), h_prev
-        z_edge = self.spatial(x, edge_index, edge_attr)
-        if edge_batch is not None and edge_batch.numel() > 0:
-            if num_g is None:
-                num_g = int(edge_batch[-1].item()) + 1
-            graph_z = scatter(z_edge.float(), edge_batch, dim=0, dim_size=num_g, reduce="mean").to(z_edge.dtype)
-            N = graph_z.size(0)
-            if h_prev is None or h_prev.size(0) != N:
-                if h_prev is not None and h_prev.numel() > 0:
-                    h_prev = h_prev.mean(dim=0, keepdim=True).expand(N, self.d_h).contiguous()
-                else:
-                    h_prev = torch.zeros(N, self.d_h, device=z_edge.device)
-            h_next = self.gru(graph_z, h_prev)
-            z_temp = self.temp_proj(h_next)[edge_batch]
-        else:
-            N = z_edge.size(0)
-            if h_prev is None or h_prev.size(0) != N:
-                h_prev = torch.zeros(N, self.d_h, device=z_edge.device)
-            h_next = self.gru(z_edge, h_prev)
-            z_temp = self.temp_proj(h_next)
-
-        alpha = torch.sigmoid(self.residual_gate)
-        z_blend = (1.0 - alpha) * z_edge + alpha * z_temp
-        return self.classifier(z_blend), h_next
-
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor,
-                edge_batch: torch.Tensor = None, h_prev: torch.Tensor = None, num_g: int = None, **kwargs):
-        logits, _ = self.forward_temporal(
-            x, edge_index, edge_attr, edge_batch=edge_batch, h_prev=h_prev, num_g=num_g
-        )
-        return logits
-
-
-# ---------------------------------------------------------------------------
-# 8. TGN-IDS (Exact Other Models To Compete/TGN-IDS/model.py + col 4 & E=0 fix)
+# 7. TGN-IDS (sinusoidal duration-encoded spatial GNN baseline)
 # ---------------------------------------------------------------------------
 class TemporalEncoding(nn.Module):
     def __init__(self, dim: int):
@@ -449,7 +385,7 @@ class TemporalEncoding(nn.Module):
 
 
 class TGNSpatialConv(MessagePassing):
-    """Exact Other Models To Compete/TGN-IDS/model.py TGNSpatialConv (no LN, no residual)."""
+    """Spatial message-passing layer over time-encoded edge features (ReLU, no LayerNorm)."""
 
     def __init__(self, in_node_dim: int, in_edge_dim: int, out_dim: int, dropout: float = 0.1):
         super().__init__(aggr="mean")
@@ -469,7 +405,7 @@ class TGNSpatialConv(MessagePassing):
 
 
 class TGN_IDS(nn.Module):
-    """Exact TGN-IDS/model.py fixing ONLY col 4 duration & empty-edge guard (no LN, no skip, directed)."""
+    """Time-encoded GNN baseline using sinusoidal encoding on flow duration (edge_attr[:, 4])."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  num_classes: int = 10, temporal_dim: int = 16, num_layers: int = 2,
@@ -504,7 +440,7 @@ class TGN_IDS(nn.Module):
             return x.new_zeros(0, self.classifier[-1].out_features)
         h = self.node_proj(x)
         e = self.edge_proj(edge_attr)
-        # Genuine bug fix: use flow duration col 4 instead of col 0 in_pkts
+        # Encode flow duration (col 4)
         t_feat = self.temporal_enc(edge_attr[:, 4])
         e_temp = F.relu(self.time_fusion(torch.cat([e, t_feat], dim=-1)))
         for conv in self.convs:
@@ -515,10 +451,10 @@ class TGN_IDS(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# 9. 3D-IDS (3D-IDS_KDD2023.pdf & Other Models To Compete/3D-IDS/model.py)
+# 8. 3D-IDS (edge disentanglement MLP + Perona-Malik diffusion)
 # ---------------------------------------------------------------------------
 class PeronaMalikDiffusionConv(MessagePassing):
-    """Exact Other Models To Compete/3D-IDS/model.py PeronaMalikDiffusionConv:
+    """Perona-Malik anisotropic diffusion layer:
     aggr='add', F.relu, NO LayerNorm inside PM diffusion."""
 
     def __init__(self, hidden_dim: int, k_param: float = 1.0, tau: float = 0.5, dropout: float = 0.1):
@@ -543,7 +479,7 @@ class PeronaMalikDiffusionConv(MessagePassing):
 
 
 class ThreeD_IDS(nn.Module):
-    """Exact 3D-IDS/model.py fixing ONLY dead edge_to_node_fuse (Sec. 4.2) & empty-edge guard."""
+    """Disentangled edge MLP + Perona-Malik diffusion IDS baseline."""
 
     def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
                  num_diffusion_layers: int = 2, num_classes: int = 10,
@@ -579,7 +515,7 @@ class ThreeD_IDS(nn.Module):
             return x.new_zeros(0, self.classifier[-1].out_features)
         e_dis = self.edge_disentangle(edge_attr)
         h = self.node_proj(x)
-        # Genuine fix: wire dead edge_to_node_fuse via incident mean edge pooling per Sec. 4.2
+        # Fuse initial node projection with incident mean disentangled edge features
         agg_e = scatter(e_dis, edge_index[1], dim=0, dim_size=x.size(0), reduce="mean")
         h = F.relu(self.edge_to_node_fuse(torch.cat([h, agg_e], dim=-1)))
         for diff in self.diffusion_layers:
@@ -603,8 +539,6 @@ def create_baseline_model(model_name: str, num_classes: int, in_node_dim: int = 
         return EResGAT(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, heads=4, num_layers=2, num_classes=num_classes)
     elif model_name == "FeCoGraph":
         return FeCoGraph(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_classes=num_classes)
-    elif model_name in ("E-GraphSAGE+CausalGRU", "E-GraphSAGE-CausalGRU"):
-        return EGraphSAGE_CausalGRU(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=56, d_h=16, num_classes=num_classes, bidir=(True if bidir is None else bidir))
     elif model_name == "TGN-IDS":
         return TGN_IDS(in_node_dim=in_node_dim, in_edge_dim=in_edge_dim, hidden_dim=48, num_classes=num_classes, temporal_dim=16, num_layers=2)
     elif model_name == "3D-IDS":

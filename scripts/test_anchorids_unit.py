@@ -2,7 +2,7 @@
 Unit test for AnchorIDS (Nano-UltraLite) Architecture Hardening
 ==============================================================
 Verifies:
-  1. Exact trainable parameter count (exactly 12,322 for 10 classes).
+  1. Exact trainable parameter counts (< 5,000 across C in {5, 10, 13, 15}).
   2. Dual-Degree Host Modeling in DegreeScaledGATConv.
   3. Attention variance scaling (/ math.sqrt(C)).
   4. Pre-Head Layer Normalization (nn.LayerNorm with elementwise_affine=False).

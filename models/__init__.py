@@ -17,7 +17,6 @@ from .baselines import (
     EGraphSAGEPlusPlus,
     EResGAT,
     FeCoGraph,
-    EGraphSAGE_CausalGRU,
     TGN_IDS,
     ThreeD_IDS,
 )
@@ -40,7 +39,6 @@ __all__ = [
     'EGraphSAGEPlusPlus',
     'EResGAT',
     'FeCoGraph',
-    'EGraphSAGE_CausalGRU',
     'TGN_IDS',
     'ThreeD_IDS',
     'ContinuousPowerLawFocalLoss',
