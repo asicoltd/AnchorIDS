@@ -75,6 +75,10 @@ python scripts/benchmark_inference.py
 
 All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1.5, \alpha=0.35$), AdamW, and cosine annealing across 3 seeds (`42, 1024, 2025`) on `Edge-IIoTset`, `NF-UNSW-NB15`, `NF-BoT-IoT`, `NF-CSE-CIC-IDS2018`, and `NF-ToN-IoT`.
 
+![Parameter Efficiency & Overall Ranking](assets/benchmark_pareto.png)
+
+![Per-Dataset Macro-F1 Comparison](assets/benchmark_per_dataset.png)
+
 ### Comparative Macro-F1 Across 8 Reference Baselines
 
 | Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro F1** | **Acc** | **FAR** |
