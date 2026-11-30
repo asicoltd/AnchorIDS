@@ -77,6 +77,8 @@ All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1
 
 ![Parameter Efficiency & Overall Ranking](assets/benchmark_pareto.png)
 
+![Multi-Metric Benchmark Across All 9 Models](assets/benchmark_metrics_comparison.png)
+
 ![Per-Dataset Macro-F1 Comparison](assets/benchmark_per_dataset.png)
 
 ### Comparative Macro-F1 Across 8 Reference Baselines
@@ -94,6 +96,8 @@ All models are trained under the same Continuous Power-Law Focal Loss ($\gamma=1
 | FeCoGraph | 10,149–10,479 | 48.01% | 40.45% | 38.72% | 68.45% | 52.88% | 49.70% | 75.91% | 14.18% |
 
 ### AnchorIDS Operational & Detection Metrics (3-Seed Mean)
+
+![AnchorIDS Operational & Detection Metrics](assets/benchmark_anchorids_operational.png)
 
 | Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
 |---|---:|---:|---:|---:|---:|---:|---:|
