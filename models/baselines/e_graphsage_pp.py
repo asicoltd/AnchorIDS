@@ -1,9 +1,10 @@
 """
-E-GraphSAGE++ (Musharraf et al., SES 2025)
-==========================================
-Dual node-and-edge updating GraphSAGE: updates edge representations via
-e_{uv}^{(l+1)} = MLP([h_u^{(l)} || h_v^{(l)} || e_{uv}^{(l)}]) alongside
-composite neighborhood aggregation.
+E-GraphSAGE++ (Musharraf et al., Spectrum of Engineering Sciences, 2025)
+========================================================================
+Paper-faithful E-GraphSAGE++ architecture (§3.C):
+  e_uv^(l+1) = MLP([h_u^(l) || h_v^(l) || e_uv^(l)])           (edge update)
+  m_uv       = MLP([h_v^(l) || e_uv^(l+1)])                    (edge-aware message)
+  h_u^(l+1)  = MLP([h_u^(l) || MEAN_{v in N(u)} m_uv])         (composite agg.)
 """
 
 import torch
@@ -12,71 +13,89 @@ import torch.nn.functional as F
 from torch_geometric.nn import MessagePassing
 
 
-class EGraphSAGEPlusPlusConv(MessagePassing):
-    def __init__(self, in_node_dim: int, in_edge_dim: int, out_node_dim: int,
-                 out_edge_dim: int, dropout: float = 0.1):
-        super().__init__(aggr="mean")
+class EGSPPConv(MessagePassing):
+    """One E-GraphSAGE++ layer (§3.C.1–2):
+        e_uv^(l+1) = MLP([h_u^(l) || h_v^(l) || e_uv^(l)])           (edge update)
+        m_uv       = MLP([h_v^(l) || e_uv^(l+1)])                    (edge-aware message)
+        h_u^(l+1)  = MLP([h_u^(l) || MEAN_{v∈N(u)} m_uv])            (composite agg.)
+    """
+
+    def __init__(self, dim: int, dropout: float = 0.2):
+        super().__init__(aggr="mean")  # mean aggregator (paper §3.B)
         self.edge_mlp = nn.Sequential(
-            nn.Linear(2 * in_node_dim + in_edge_dim, out_edge_dim),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-            nn.Linear(out_edge_dim, out_edge_dim),
+            nn.Linear(3 * dim, dim), nn.ReLU(), nn.Dropout(dropout),
+            nn.Linear(dim, dim),
         )
-        self.msg_lin = nn.Linear(in_node_dim + out_edge_dim, out_node_dim)
-        self.self_lin = nn.Linear(in_node_dim + out_node_dim, out_node_dim)
-        self.dropout = dropout
+        self.msg_mlp = nn.Sequential(nn.Linear(2 * dim, dim), nn.ReLU())
+        self.node_mlp = nn.Sequential(
+            nn.Linear(2 * dim, dim), nn.ReLU(), nn.Dropout(dropout),
+        )
 
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor):
-        if edge_index.numel() == 0 or edge_index.size(1) == 0:
-            return x, edge_attr
+    def forward(self, h: torch.Tensor, edge_index: torch.Tensor, e: torch.Tensor):
+        if edge_index.numel() == 0:
+            return h, e
         u, v = edge_index[0], edge_index[1]
-        edge_cat = torch.cat([x[u], x[v], edge_attr], dim=-1)
-        new_edge_attr = F.relu(self.edge_mlp(edge_cat))
-        aggr_out = self.propagate(edge_index, x=x, edge_attr=new_edge_attr)
-        new_x = F.relu(self.self_lin(torch.cat([x, aggr_out], dim=-1)))
-        new_x = F.dropout(new_x, p=self.dropout, training=self.training)
-        return new_x, new_edge_attr
+        e_new = self.edge_mlp(torch.cat([h[u], h[v], e], dim=-1))
+        aggr = self.propagate(edge_index, h=h, e=e_new)
+        h_new = self.node_mlp(torch.cat([h, aggr], dim=-1))
+        return h_new, e_new
 
-    def message(self, x_j: torch.Tensor, edge_attr: torch.Tensor) -> torch.Tensor:
-        return F.relu(self.msg_lin(torch.cat([x_j, edge_attr], dim=-1)))
+    def message(self, h_j: torch.Tensor, e: torch.Tensor) -> torch.Tensor:
+        return self.msg_mlp(torch.cat([h_j, e], dim=-1))
 
 
 class EGraphSAGEPlusPlus(nn.Module):
-    """Per-hop edge-updated GraphSAGE baseline (directed, ReLU, no LayerNorm)."""
+    """Depth-2 (Fig. 2) E-GraphSAGE++ with an edge classifier (§3.C.2)."""
 
-    def __init__(self, in_node_dim: int = 8, in_edge_dim: int = 15, hidden_dim: int = 48,
-                 num_layers: int = 2, num_classes: int = 10, dropout: float = 0.1,
-                 bidir: bool = False):
+    def __init__(
+        self,
+        in_node_dim: int = 8,
+        in_edge_dim: int = 15,
+        hidden_dim: int = 64,
+        num_layers: int = 2,
+        num_classes: int = 10,
+        dropout: float = 0.2,
+    ):
         super().__init__()
-        self.bidir = bool(bidir)
-        self.node_proj = nn.Sequential(
-            nn.Linear(in_node_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-        )
-        self.edge_proj = nn.Sequential(
-            nn.Linear(in_edge_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Dropout(dropout),
-        )
-        self.layers = nn.ModuleList([
-            EGraphSAGEPlusPlusConv(hidden_dim, hidden_dim, hidden_dim, hidden_dim, dropout=dropout)
-            for _ in range(num_layers)
-        ])
+        self.node_proj = nn.Linear(in_node_dim, hidden_dim)
+        self.edge_proj = nn.Linear(in_edge_dim, hidden_dim)
+        self.layers = nn.ModuleList([EGSPPConv(hidden_dim, dropout) for _ in range(num_layers)])
+        # z_uv = [h_u || h_v || e_uv]  — classifier head over learned edge embeddings
         self.classifier = nn.Sequential(
-            nn.Linear(3 * hidden_dim, hidden_dim),
-            nn.ReLU(),
-            nn.Dropout(dropout),
+            nn.Linear(3 * hidden_dim, hidden_dim), nn.ReLU(), nn.Dropout(dropout),
             nn.Linear(hidden_dim, num_classes),
         )
 
-    def forward(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor, **kwargs):
-        if edge_index.numel() == 0 or edge_index.size(1) == 0:
-            return x.new_zeros(0, self.classifier[-1].out_features)
-        h = self.node_proj(x)
-        e = self.edge_proj(edge_attr)
+    def encode(self, x: torch.Tensor, edge_index: torch.Tensor, edge_attr: torch.Tensor):
+        h = F.relu(self.node_proj(x))
+        e = F.relu(self.edge_proj(edge_attr))
         for layer in self.layers:
             h, e = layer(h, edge_index, e)
-        u, v = edge_index[0], edge_index[1]
-        z_uv = torch.cat([h[u], h[v], e], dim=-1)
-        return self.classifier(z_uv)
+        return h, e
+
+    def classify(
+        self,
+        h: torch.Tensor,
+        e: torch.Tensor,
+        tgt_src: torch.Tensor,
+        tgt_dst: torch.Tensor,
+        tgt_e: torch.Tensor,
+    ) -> torch.Tensor:
+        z = torch.cat([h[tgt_src], h[tgt_dst], e[tgt_e]], dim=-1)
+        return self.classifier(z)
+
+    def forward(
+        self,
+        x: torch.Tensor,
+        edge_index: torch.Tensor,
+        edge_attr: torch.Tensor,
+        **kwargs,
+    ) -> torch.Tensor:
+        if edge_index.numel() == 0 or edge_index.size(1) == 0:
+            return x.new_zeros(0, self.classifier[-1].out_features)
+        h, e = self.encode(x, edge_index, edge_attr)
+        idx = torch.arange(edge_index.size(1), device=edge_attr.device)
+        return self.classify(h, e, edge_index[0], edge_index[1], idx)
+
+
+EGraphSAGEPlusPlusConv = EGSPPConv

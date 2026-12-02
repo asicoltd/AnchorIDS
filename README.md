@@ -1,6 +1,6 @@
 # AnchorIDS: Lightweight Spatio-Temporal Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** is a lite model (`< 5K` parameters; `4,693–4,913` weights, `18.76 KB` FP32) for spatio-temporal graph network intrusion detection. Evaluated chronologically across **5 NetFlow/IoT benchmarks** (`51.0M` total flows, `8.55M` test flows) and **3 seeds**, AnchorIDS achieves **73.09% Macro-F1** and **96.90% Flow Accuracy**—outperforming 8 reference IDS baselines (`10.3K–106.5K` parameters) while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
+> **TL;DR:** **AnchorIDS** is a lite model (`< 5K` parameters; `4,693–4,913` weights, `18.76 KB` FP32) for spatio-temporal graph network intrusion detection. Evaluated chronologically across **5 NetFlow/IoT benchmarks** (`51.0M` total flows, `8.55M` test flows) and **3 seeds**, AnchorIDS achieves **73.09% Macro-F1** and **96.90% Flow Accuracy**—outperforming 8 reference IDS baselines (`4.3K–81.0K` parameters) while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
 
 ---
 
@@ -67,15 +67,15 @@ All 9 models are trained under the identical Continuous Power-Law Focal Loss ($\
 
 | Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro-F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **AnchorIDS** | **4,693–4,913** | **74.74%** | 44.53% | **83.79%** | 78.78% | **83.63%** | **73.09%** | **96.90%** | 8.01% |
-| E-ResGAT | 24,485–24,975 | 69.26% | 44.80% | 78.08% | **78.93%** | 79.86% | 70.19% | 96.35% | 8.06% |
-| Edge-MLP | 21,765–23,055 | 71.62% | **46.05%** | 75.39% | 78.53% | 78.68% | 70.05% | 96.24% | 7.59% |
-| Edge-GATv2 | 21,573–22,223 | 69.97% | 44.65% | 69.85% | 75.09% | 77.10% | 67.33% | 94.00% | **6.52%** |
-| E-GraphSAGE | 105,221–106,511 | 72.23% | 38.17% | 69.61% | 70.93% | 80.26% | 66.24% | 95.15% | 10.52% |
-| E-GraphSAGE++ | 45,653–46,143 | 68.35% | 37.68% | 81.49% | 53.59% | 72.92% | 62.81% | 95.90% | 14.86% |
-| TGN-IDS | 63,398–63,728 | 44.25% | 41.91% | 74.86% | 67.83% | 75.45% | 60.86% | 91.60% | 8.55% |
-| 3D-IDS | 25,109–25,599 | 72.10% | 45.70% | 49.16% | 58.65% | 40.86% | 53.29% | 87.18% | 11.46% |
-| FeCoGraph | 10,149–10,479 | 48.01% | 40.45% | 38.72% | 68.45% | 52.88% | 49.70% | 75.91% | 14.18% |
+| **AnchorIDS** | **4,693–4,913** | **74.74%** | 44.53% | **83.79%** | **78.78%** | **83.63%** | **73.09%** | **96.90%** | **8.01%** |
+| Edge-MLP | 13,061–13,711 | 71.41% | **45.34%** | 74.75% | 77.86% | 76.56% | 69.18% | 96.26% | 9.60% |
+| E-GraphSAGE++ | 80,325–80,975 | 70.47% | 43.04% | 81.56% | 68.71% | 68.00% | 66.35% | 95.69% | 15.17% |
+| E-GraphSAGE | 23,685–26,255 | 69.08% | 35.63% | 58.02% | 70.50% | 71.79% | 61.01% | 90.43% | 16.59% |
+| TGN-IDS* | 63,398–63,728 | 44.25% | 41.91% | 74.86% | 67.83% | 75.45% | 60.86% | 91.60% | 8.55% |
+| Edge-GATv2 | 14,373–14,703 | 57.28% | 36.14% | 64.42% | 66.77% | 76.33% | 60.19% | 91.37% | 15.99% |
+| E-ResGAT | 4,256–4,896 | 59.21% | 35.02% | 53.58% | 55.69% | 61.64% | 53.03% | 88.39% | 19.24% |
+| 3D-IDS | 37,384–37,714 | 43.42% | 35.07% | 61.64% | 53.96% | 60.77% | 50.97% | 91.62% | 13.11% |
+| FeCoGraph | 78,565–78,895 | 46.38% | 27.02% | 59.12% | 61.54% | 51.04% | 49.02% | 87.46% | 25.66% |
 
 ### 4.3 AnchorIDS Operational & Detection Metrics (3-Seed Mean)
 
@@ -124,7 +124,7 @@ python scripts/benchmark_inference.py
 
 ## 6. Scope, Limitations & License
 
-- **Unified Baseline Protocol:** All 8 baselines in `models/baselines/` (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `tgn_ids.py`, `threed_ids.py`) are trained under the same supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences.
+- **Unified Baseline Protocol:** All 7 flow-level baselines (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `threed_ids.py`) in `models/baselines/` use the audited per-paper architectures trained under the identical supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences. *`TGN-IDS` (`tgn_ids.py`) is preserved from our 10s flow-level temporal adaptation under the same loss/split protocol, as the original TGN-IDS formulation targets graph/snapshot-level lateral movement detection rather than per-flow classification.
 - **Windowing Latency:** 10-second snapshot grouping enables `0.399 µs/flow` batched GPU inference, at the cost of up to 10s window-closure latency.
 - **Benign-Minority Variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
 - **Offline Evaluation:** Benchmarks use static chronological splits rather than live streaming packet capture.
