@@ -153,8 +153,9 @@ python scripts/benchmark_inference.py
 ```
 
 **Measured Throughput (`scripts/benchmark_inference.py`):**
-- **CPU:** `0.4888 µs/flow` (`2.046 M flows/s`, `18.76 KB` FP32 weights)
+- **CPU (Desktop):** `0.4888 µs/flow` (`2.046 M flows/s`, `18.76 KB` FP32 weights)
 - **CUDA (RTX 3080 Ti):** `0.399 µs/flow` (`2.506 M flows/s`, `28.58 MB` peak VRAM)
+- **Edge CPU (Raspberry Pi 4 Model B, 4GB `aarch64`):** `9.8278 µs/flow` (`0.102 M flows/s`, `18.76 KB` FP32 weights)
 
 ---
 
