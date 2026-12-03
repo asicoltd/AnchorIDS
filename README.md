@@ -1,17 +1,21 @@
-# AnchorIDS: Lightweight Spatio-Temporal Graph Intrusion Detection
+# AnchorIDS: Lightweight, Explainable Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** proves that **less is more** in graph-based network intrusion detection: instead of relying on heavy, opaque black-box GNNs (`13K–81K` parameters), a lightweight, interpretable model (`< 5K` parameters; `4,693–4,913` weights, `18.76 KB` FP32) matches or outperforms them across two complementary chronological protocols—achieving **73.09% Macro-F1** (**96.90% Acc**) on the **Capped 60/20/20** benchmark (`51.0M` total flows, `8.55M` test flows) and **67.89% Macro-F1** (**93.71% Acc**) on the **Uncapped Walk-Forward** benchmark (`259` 1-hour blocks, `14.78M` test flows)—while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
+> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model beats them across both equal chronological protocols—**73.09% Macro-F1** (**96.90% Acc**) on **Capped 60/20/20** (`8.55M` test flows) and **67.89% Macro-F1** (**93.71% Acc**) on **Uncapped Walk-Forward** (`259` 1-hour blocks, `14.78M` test flows)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
 
 ---
 
-## 1. Problem & Core "Less is More" Thesis
+## 1. Motive: Why "Less is More" Matters for IDS
 
-Real-world network intrusion detection faces three simultaneous constraints: **extreme class imbalance** (rare attacks buried in benign traffic), **strict edge/memory budgets** on embedded gateways, and **zero-leakage chronological deployment** where random flow shuffling is invalid.
+Modern graph-based IDS research often equates larger, deeper, black-box GNNs with better detection. In real-world security operations, that approach fails on three fronts:
+1. **Opaque Decisions:** Security analysts cannot trust or audit a `60K+`-parameter black-box alert during an incident.
+2. **Edge & Gateway Constraints:** Embedded routers, IoT gateways, and CPU-only appliances cannot afford heavy multi-hop GNNs or datacenter GPUs.
+3. **Chronological & Drift Fragility:** Over-parameterized models memorize static splits and collapse under streaming concept drift.
 
-AnchorIDS is designed around a **less is more** thesis: avoiding heavy, opaque black-box GNNs (`13K–81K` parameters) when a compact, physically grounded, and interpretable `< 5K`-parameter architecture achieves superior generalization at `0.399 µs/flow`. It accomplishes this with four lightweight mechanisms:
-1. **Degree-Scaled Spatial GAT (`h=22, head_dim=12`):** Captures local host-interaction structure in a single message-passing layer without deep over-smoothing.
-2. **Asymmetric Flow-Degree Pooling (`62 -> 22`):** Concatenates endpoint embeddings (`h_u, h_v`), `15-D` transport features, and `3-D` directed degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) to distinguish scanners, DDoS sources, and normal clients.
-3. **Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`) + Causal GRU (`d_h=6`):** Modulates flow representations using snapshot context (`[g_mean, g_attn]`) across consecutive 10-second windows.
+**AnchorIDS** flips this paradigm: a compact, physically grounded **`< 5K`-parameter (`18.76 KB`)** architecture with **built-in explainability** at every stage, deploying seamlessly from **Raspberry Pi 4** to **GPU servers**:
+
+1. **1-Hop Degree-Scaled Spatial GAT (`h=22, head_dim=12`):** Captures local host-interaction structure in a single message-passing layer without deep over-smoothing.
+2. **Asymmetric Flow-Degree Pooling (`62 -> 22`):** Combines endpoint embeddings (`h_u, h_v`), `15-D` transport features, and `3-D` directed degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) to separate scanners, victims, and normal clients.
+3. **Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`) + Causal GRU (`d_h=6`):** Modulates flow representations using 10-second snapshot context (`[g_mean, g_attn]`) across consecutive windows.
 4. **3-Prototype Benign Hyperspherical Cosine Head (`K_b=3`):** Models multi-modal benign traffic using 3 learnable prototypes with a learnable temperature `τ` and Continuous Power-Law Focal Loss (`γ=1.5, α=0.35`).
 
 ---
@@ -32,12 +36,15 @@ AnchorIDS is designed around a **less is more** thesis: avoiding heavy, opaque b
 
 ### Built-in Explainability (XAI)
 
-Unlike opaque multi-layer GNNs, every stage of `models/anchorids.py` exposes directly inspectable quantities:
-- **1-Hop `DegreeScaledGATConv` Attention ($\alpha_{ij}$):** Single-layer directed attention weights directly attribute which neighbor hosts influenced an endpoint's representation without multi-hop over-smoothing.
-- **Directed Host Asymmetry (`deg_asym`):** Explicit 3-D degree descriptors (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) expose scanner, victim, and normal client roles.
-- **`CompactMFC_FiLM` Transport Conditioning ($\gamma, \beta$, `gate`):** Per-flow FiLM scale/bias and gating values show how transport descriptors (`static_desc`, `proto_idx`) modulate each flow embedding.
-- **Temporal Snapshot Attention (`temp_attn`) & $\alpha$-Blend:** Snapshot attention weights and the learnable `residual_gate` ($\alpha = \sigma(\text{residual\_gate})$) quantify how much historical `GRUCell` (`d_h=6`) context contributes to a decision.
-- **`HingeMultiProtoBenignHead` ($K_b = 3$):** Hyperspherical cosine similarity (`zn @ pn.t() / tau`) provides geometric distances from each flow to $K_b=3$ Benign sub-prototypes versus each attack-class prototype.
+Unlike opaque multi-layer GNNs that require post-hoc approximations, every stage of `models/anchorids.py` exposes directly inspectable quantities for SOC triage:
+
+| Stage | Inspectable Signal | Security / Analyst Meaning |
+|---|---|---|
+| **Spatial Graph** | 1-Hop `DegreeScaledGATConv` Attention ($\alpha_{ij}$) | Attributes *which neighbor hosts* influenced an endpoint's representation without multi-hop over-smoothing. |
+| **Host Role** | Directed Degree Asymmetry (`deg_asym`) | Explicit `log1p(deg_out)`, `log1p(deg_in)`, and `deg_diff` expose scanner, victim, and normal client roles. |
+| **Transport** | `CompactMFC_FiLM` ($\gamma, \beta$, `gate`) | Per-flow FiLM scale/bias and gating values show how transport descriptors (`static_desc`, `proto_idx`) modulate each flow. |
+| **Temporal** | Snapshot Attention (`temp_attn`) & `residual_gate` ($\alpha$) | Quantifies how much historical `GRUCell` (`d_h=6`) context contributed versus the current 10s window. |
+| **Decision** | `HingeMultiProtoBenignHead` Cosine Similarity | Geometric distances (`zn @ pn.t() / tau`) from each flow to $K_b=3$ Benign sub-prototypes versus each attack-class prototype. |
 
 ---
 
