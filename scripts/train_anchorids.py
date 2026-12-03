@@ -172,7 +172,7 @@ def train_single_dataset(ds_name: str, args):
             no_improve = 0
         else:
             no_improve += 1
-            if no_improve >= patience and ep >= 12:
+            if no_improve >= patience and ep >= 15:
                 print(f"  [EARLY STOP] No validation improvement for {patience} epochs.")
                 break
                 

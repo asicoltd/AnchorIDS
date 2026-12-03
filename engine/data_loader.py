@@ -25,7 +25,7 @@ DATASETS_DIR = os.path.join(BASE_DIR, "datasets")
 DATASET_CONFIGS = {
     'Edge-IIoTset': {
         'dir_name': 'EdgeIIoTset_v13_10m',
-        'epochs': 30,
+        'epochs': 50,
         'max_edges': 24000,
         'max_graphs': 512,
         'alpha': 0.35,
@@ -36,7 +36,7 @@ DATASET_CONFIGS = {
     },
     'NF-UNSW-NB15': {
         'dir_name': 'NFUNSW_NB15_clean_10s',
-        'epochs': 30,
+        'epochs': 50,
         'max_edges': 28000,
         'max_graphs': 512,
         'alpha': 0.35,
@@ -47,7 +47,7 @@ DATASET_CONFIGS = {
     },
     'NF-BoT-IoT': {
         'dir_name': 'NFBoTIoT_v13_10m',
-        'epochs': 30,
+        'epochs': 50,
         'max_edges': 28000,
         'max_graphs': 512,
         'alpha': 0.35,
@@ -58,7 +58,7 @@ DATASET_CONFIGS = {
     },
     'NF-ToN-IoT': {
         'dir_name': 'NFToNIoT_v13_10m',
-        'epochs': 30,
+        'epochs': 50,
         'max_edges': 180000,
         'max_graphs': 512,
         'alpha': 0.35,
@@ -69,7 +69,7 @@ DATASET_CONFIGS = {
     },
     'NF-CSE-CIC-IDS2018': {
         'dir_name': 'NFCSE_CICIDS2018_v13_10m',
-        'epochs': 30,
+        'epochs': 50,
         'max_edges': 180000,
         'max_graphs': 512,
         'alpha': 0.35,
