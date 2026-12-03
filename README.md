@@ -1,14 +1,14 @@
 # AnchorIDS: Lightweight Spatio-Temporal Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** is a lite model (`< 5K` parameters; `4,693–4,913` weights, `18.76 KB` FP32) for spatio-temporal graph network intrusion detection. Evaluated chronologically across **5 NetFlow/IoT benchmarks** (`51.0M` total flows, `8.55M` test flows) and **3 seeds**, AnchorIDS achieves **73.09% Macro-F1** and **96.90% Flow Accuracy**—outperforming 8 reference IDS baselines (`4.3K–81.0K` parameters) while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
+> **TL;DR:** **AnchorIDS** proves that **less is more** in graph-based network intrusion detection: instead of relying on heavy, opaque black-box GNNs (`13K–81K` parameters), a lightweight, interpretable model (`< 5K` parameters; `4,693–4,913` weights, `18.76 KB` FP32) matches or outperforms them across two complementary chronological protocols—achieving **73.09% Macro-F1** (**96.90% Acc**) on the **Capped 60/20/20** benchmark (`51.0M` total flows, `8.55M` test flows) and **67.89% Macro-F1** (**93.71% Acc**) on the **Uncapped Walk-Forward** benchmark (`259` 1-hour blocks, `14.78M` test flows)—while running at **0.399 µs/flow** (`2.506 M flows/s`) on an RTX 3080 Ti.
 
 ---
 
-## 1. Problem & Core Design
+## 1. Problem & Core "Less is More" Thesis
 
 Real-world network intrusion detection faces three simultaneous constraints: **extreme class imbalance** (rare attacks buried in benign traffic), **strict edge/memory budgets** on embedded gateways, and **zero-leakage chronological deployment** where random flow shuffling is invalid.
 
-AnchorIDS addresses these with four lightweight mechanisms:
+AnchorIDS is designed around a **less is more** thesis: avoiding heavy, opaque black-box GNNs (`13K–81K` parameters) when a compact, physically grounded, and interpretable `< 5K`-parameter architecture achieves superior generalization at `0.399 µs/flow`. It accomplishes this with four lightweight mechanisms:
 1. **Degree-Scaled Spatial GAT (`h=22, head_dim=12`):** Captures local host-interaction structure in a single message-passing layer without deep over-smoothing.
 2. **Asymmetric Flow-Degree Pooling (`62 -> 22`):** Concatenates endpoint embeddings (`h_u, h_v`), `15-D` transport features, and `3-D` directed degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) to distinguish scanners, DDoS sources, and normal clients.
 3. **Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`) + Causal GRU (`d_h=6`):** Modulates flow representations using snapshot context (`[g_mean, g_attn]`) across consecutive 10-second windows.
@@ -30,6 +30,15 @@ AnchorIDS addresses these with four lightweight mechanisms:
 | `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, learnable `τ`) | 155 | 265 | 331 | 375 |
 | **Total Trainable Params** | **All modules combined** | **4,693** | **4,803** | **4,869** | **4,913** |
 
+### Built-in Explainability (XAI)
+
+Unlike opaque multi-layer GNNs, every stage of `models/anchorids.py` exposes directly inspectable quantities:
+- **1-Hop `DegreeScaledGATConv` Attention ($\alpha_{ij}$):** Single-layer directed attention weights directly attribute which neighbor hosts influenced an endpoint's representation without multi-hop over-smoothing.
+- **Directed Host Asymmetry (`deg_asym`):** Explicit 3-D degree descriptors (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) expose scanner, victim, and normal client roles.
+- **`CompactMFC_FiLM` Transport Conditioning ($\gamma, \beta$, `gate`):** Per-flow FiLM scale/bias and gating values show how transport descriptors (`static_desc`, `proto_idx`) modulate each flow embedding.
+- **Temporal Snapshot Attention (`temp_attn`) & $\alpha$-Blend:** Snapshot attention weights and the learnable `residual_gate` ($\alpha = \sigma(\text{residual\_gate})$) quantify how much historical `GRUCell` (`d_h=6`) context contributes to a decision.
+- **`HingeMultiProtoBenignHead` ($K_b = 3$):** Hyperspherical cosine similarity (`zn @ pn.t() / tau`) provides geometric distances from each flow to $K_b=3$ Benign sub-prototypes versus each attack-class prototype.
+
 ---
 
 ## 3. Datasets & Evaluation Protocol
@@ -47,11 +56,13 @@ All experiments use **directed multigraphs** grouped into 10-second windows (`E_
 
 ---
 
-## 4. Benchmark Results (5 Datasets × 3 Seeds: `42, 1024, 2025`)
+## 4. Benchmark Results (Two Equal Protocols)
 
-All 9 models are trained under the identical Continuous Power-Law Focal Loss ($\gamma=1.5, \alpha=0.35$), `AdamW`, and cosine annealing protocol.
+![Experimental Protocols: Capped 60/20/20 vs Uncapped Walk-Forward](assets/chart_dataset_splits.png)
 
-### 4.1 Parameter Efficiency & Overall Ranking
+All models are trained under the identical Continuous Power-Law Focal Loss ($\gamma=1.5, \alpha=0.35$) and `AdamW` protocol across two complementary evaluations: **Experiment 1 (Capped Chronological 60/20/20, 3 Seeds)** and **Experiment 2 (Uncapped Walk-Forward Prequential, 259 1-Hour Blocks)**.
+
+### 4.1 Experiment 1: Capped Chronological 60/20/20 Benchmark (5 Datasets × 3 Seeds: `42, 1024, 2025`)
 
 ![Parameter Efficiency Pareto Frontier](assets/chart_pareto_efficiency.png)
 
@@ -92,7 +103,7 @@ All 9 models are trained under the identical Continuous Power-Law Focal Loss ($\
 
 Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
 
-### 4.4 Uncapped Walk-Forward Benchmark (`--mode continual`, 259 1-Hour Blocks, 14.78M Test Flows)
+### 4.4 Experiment 2: Uncapped Walk-Forward Prequential Benchmark (`--mode continual`, 259 1-Hour Blocks, 14.78M Test Flows)
 
 To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapped`), all 8 flow-level models are evaluated chronologically block-by-block across **259 1-hour blocks** (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`) with zero-leakage per-block Z-score normalization and bounded attack replay (`scripts/walk_forward_eval.py --mode continual --lg_chunk_size 1000`). See [DATASET.md](DATASET.md) for full protocol details.
 
@@ -104,16 +115,16 @@ To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapp
 
 ![Uncapped Walk-Forward Per-Dataset Macro-F1](assets/chart_wf_per_dataset_f1.png)
 
-| Model | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro-F1** | **Acc** | **FAR** |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **AnchorIDS** | 52.53% | 47.85% | **78.99%** | **72.70%** | **87.36%** | **67.89%** | **93.71%** | 14.41% |
-| E-ResGAT | **59.78%** | 36.70% | 37.52% | 60.37% | 84.80% | 55.84% | 79.94% | 11.28% |
-| Edge-MLP | 59.16% | **48.75%** | 5.16% | 68.46% | 80.48% | 52.40% | 74.78% | 13.95% |
-| 3D-IDS | 49.00% | 39.69% | 3.96% | 61.39% | 81.68% | 47.15% | 75.17% | 11.24% |
-| Edge-GATv2 | 58.32% | 44.73% | 2.90% | 52.97% | 75.24% | 46.83% | 74.54% | 11.50% |
-| E-GraphSAGE | 50.73% | 37.04% | 4.96% | 53.22% | 85.52% | 46.29% | 74.32% | **8.15%** |
-| FeCoGraph | 32.99% | 29.35% | 6.24% | 52.25% | 79.38% | 40.04% | 70.42% | 17.91% |
-| E-GraphSAGE++ | 22.13% | 47.98% | 1.89% | 6.74% | 85.06% | 32.76% | 70.10% | 9.43% |
+| Model | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Pooled F1** | **Per-Block Mean ± Std** | **Acc** | **FAR** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **AnchorIDS** | 52.53% | 47.85% | **78.99%** | **72.70%** | **87.36%** | **67.89%** | **69.99% ± 29.16%** | **93.71%** | 14.41% |
+| E-ResGAT | **59.78%** | 36.70% | 37.52% | 60.37% | 84.80% | 55.84% | 50.95% ± 27.11% | 79.94% | 11.28% |
+| Edge-MLP | 59.16% | **48.75%** | 5.16% | 68.46% | 80.48% | 52.40% | 66.15% ± 29.72% | 74.78% | 13.95% |
+| 3D-IDS | 49.00% | 39.69% | 3.96% | 61.39% | 81.68% | 47.15% | 61.10% ± 32.12% | 75.17% | 11.24% |
+| Edge-GATv2 | 58.32% | 44.73% | 2.90% | 52.97% | 75.24% | 46.83% | 58.45% ± 30.37% | 74.54% | 11.50% |
+| E-GraphSAGE | 50.73% | 37.04% | 4.96% | 53.22% | 85.52% | 46.29% | 60.84% ± 32.34% | 74.32% | **8.15%** |
+| FeCoGraph | 32.99% | 29.35% | 6.24% | 52.25% | 79.38% | 40.04% | 51.16% ± 31.56% | 70.42% | 17.91% |
+| E-GraphSAGE++ | 22.13% | 47.98% | 1.89% | 6.74% | 85.06% | 32.76% | 66.61% ± 32.17% | 70.10% | 9.43% |
 
 Full per-dataset and per-block uncapped Walk-Forward logs are stored in [results/uncapped_walk_forward_results.json](results/uncapped_walk_forward_results.json).
 
