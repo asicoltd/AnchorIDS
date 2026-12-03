@@ -1,6 +1,6 @@
 # AnchorIDS: Lightweight, Explainable Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model achieves the **lowest False Alarm Rate on both protocols** (**2.79% FAR**, **96.06% Acc**, **66.17% Macro-F1** on **Capped 60/20/20**) and ranks **#1 overall on Uncapped Walk-Forward** (**67.77% Macro-F1**, **95.54% Acc**, **5.41% FAR** across `259` 1-hour blocks)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
+> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model achieves the **lowest False Alarm Rate on both protocols** (**5.43% FAR**, **95.57% Acc**, **65.62% Macro-F1** on **Capped 60/20/20** with `val`-calibrated `benign_bias`) and ranks **#1 overall on Uncapped Walk-Forward** (**67.77% Macro-F1**, **95.54% Acc**, **5.41% FAR** across `259` 1-hour blocks)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
 
 ---
 
@@ -85,9 +85,9 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 | Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro-F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **AnchorIDS** | **4,693–4,913** | 60.86% | 38.93% | **81.89%** | 70.06% | **79.10%** | 66.17% | 96.06% | **2.79%** |
-| Edge-MLP | 13,061–13,711 | 71.41% | **45.34%** | 74.75% | 77.86% | 76.56% | 69.18% | 96.26% | 9.60% |
-| E-GraphSAGE++ | 80,325–80,975 | 70.47% | 43.04% | 81.56% | 68.71% | 68.00% | 66.35% | 95.69% | 15.17% |
+| **AnchorIDS** | **4,693–4,913** | 60.46% | 38.92% | 80.27% | 68.45% | **80.00%** | 65.62% | 95.57% | **5.43%** |
+| Edge-MLP | 13,061–13,711 | **71.41%** | **45.34%** | 74.75% | **77.86%** | 76.56% | **69.18%** | **96.26%** | 9.60% |
+| E-GraphSAGE++ | 80,325–80,975 | 70.47% | 43.04% | **81.56%** | 68.71% | 68.00% | 66.35% | 95.69% | 15.17% |
 | E-GraphSAGE | 23,685–26,255 | 69.08% | 35.63% | 58.02% | 70.50% | 71.79% | 61.01% | 90.43% | 16.59% |
 | TGN-IDS* | 63,398–63,728 | 44.25% | 41.91% | 74.86% | 67.83% | 75.45% | 60.86% | 91.60% | 8.55% |
 | Edge-GATv2 | 14,373–14,703 | 57.28% | 36.14% | 64.42% | 66.77% | 76.33% | 60.19% | 91.37% | 15.99% |
@@ -101,12 +101,12 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 | Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `Edge-IIoTset` | 60.86% | 95.46% | 6.74% | 99.84% | 99.96% | 98.37% | 99.64% |
-| `NF-UNSW-NB15` | 38.93% | 96.54% | 0.08% | 99.99% | 99.89% | 99.15% | 99.41% |
-| `NF-BoT-IoT` | 81.89% | 95.61% | 1.98% | 99.07% | 99.99% | 99.98% | 96.38% |
-| `NF-CSE-CIC-IDS2018` | 70.06% | 98.92% | 0.20% | 98.48% | 97.08% | 98.50% | 94.55% |
-| `NF-ToN-IoT` | 79.10% | 93.77% | 4.98% | 98.51% | 98.03% | 93.48% | 94.40% |
-| **5-Dataset Mean** | **66.17%** | **96.06%** | **2.79%** | **99.18%** | **98.99%** | **97.90%** | **96.88%** |
+| `Edge-IIoTset` | 60.46% | 95.46% | 6.67% | 99.83% | 99.96% | 98.38% | 99.68% |
+| `NF-UNSW-NB15` | 38.92% | 96.54% | 0.08% | 99.99% | 99.90% | 99.13% | 99.49% |
+| `NF-BoT-IoT` | 80.27% | 93.86% | 13.93% | 98.96% | 99.99% | 99.87% | 97.75% |
+| `NF-CSE-CIC-IDS2018` | 68.45% | 98.80% | 0.18% | 98.53% | 97.14% | 98.63% | 94.54% |
+| `NF-ToN-IoT` | 80.00% | 93.16% | 6.27% | 98.40% | 97.98% | 91.80% | 94.08% |
+| **5-Dataset Mean** | **65.62%** | **95.57%** | **5.43%** | **99.14%** | **98.99%** | **97.56%** | **97.11%** |
 
 Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
 
