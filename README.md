@@ -1,6 +1,6 @@
 # AnchorIDS: Lightweight, Explainable Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model achieves the **lowest False Alarm Rate on both protocols** (**5.43% FAR**, **95.57% Acc**, **65.62% Macro-F1** on **Capped 60/20/20** with `val`-calibrated `benign_bias`) and ranks **#1 overall on Uncapped Walk-Forward** (**67.77% Macro-F1**, **95.54% Acc**, **5.41% FAR** across `259` 1-hour blocks)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
+> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model achieves the **lowest False Alarm Rate on both protocols** (**3.97% FAR**, **95.98% Acc**, **65.84% Macro-F1** on **Capped 60/20/20** with `val`-calibrated `benign_bias`) and ranks **#1 overall on Uncapped Walk-Forward** (**67.77% Macro-F1**, **95.54% Acc**, **5.41% FAR** across `259` 1-hour blocks)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
 
 ---
 
@@ -85,7 +85,7 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 | Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro-F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **AnchorIDS** | **4,693–4,913** | 60.46% | 38.92% | 80.27% | 68.45% | **80.00%** | 65.62% | 95.57% | **5.43%** |
+| **AnchorIDS** | **4,693–4,913** | 67.54% | 40.84% | 78.92% | 65.17% | **76.70%** | 65.84% | 95.98% | **3.97%** |
 | Edge-MLP | 13,061–13,711 | **71.41%** | **45.34%** | 74.75% | **77.86%** | 76.56% | **69.18%** | **96.26%** | 9.60% |
 | E-GraphSAGE++ | 80,325–80,975 | 70.47% | 43.04% | **81.56%** | 68.71% | 68.00% | 66.35% | 95.69% | 15.17% |
 | E-GraphSAGE | 23,685–26,255 | 69.08% | 35.63% | 58.02% | 70.50% | 71.79% | 61.01% | 90.43% | 16.59% |
@@ -101,12 +101,12 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 | Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `Edge-IIoTset` | 60.46% | 95.46% | 6.67% | 99.83% | 99.96% | 98.38% | 99.68% |
-| `NF-UNSW-NB15` | 38.92% | 96.54% | 0.08% | 99.99% | 99.90% | 99.13% | 99.49% |
-| `NF-BoT-IoT` | 80.27% | 93.86% | 13.93% | 98.96% | 99.99% | 99.87% | 97.75% |
-| `NF-CSE-CIC-IDS2018` | 68.45% | 98.80% | 0.18% | 98.53% | 97.14% | 98.63% | 94.54% |
-| `NF-ToN-IoT` | 80.00% | 93.16% | 6.27% | 98.40% | 97.98% | 91.80% | 94.08% |
-| **5-Dataset Mean** | **65.62%** | **95.57%** | **5.43%** | **99.14%** | **98.99%** | **97.56%** | **97.11%** |
+| `Edge-IIoTset` | 67.54% | 96.14% | 5.15% | 99.91% | 99.98% | 98.75% | 99.76% |
+| `NF-UNSW-NB15` | 40.84% | 96.57% | 0.06% | 100.00% | 99.95% | 99.34% | 99.67% |
+| `NF-BoT-IoT` | 78.92% | 96.37% | 5.88% | 98.95% | 99.99% | 99.95% | 97.22% |
+| `NF-CSE-CIC-IDS2018` | 65.17% | 98.61% | 0.19% | 98.41% | 97.02% | 98.56% | 94.56% |
+| `NF-ToN-IoT` | 76.70% | 92.20% | 8.55% | 98.37% | 97.79% | 89.32% | 95.49% |
+| **5-Dataset Mean** | **65.84%** | **95.98%** | **3.97%** | **99.13%** | **98.94%** | **97.19%** | **97.34%** |
 
 Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
 

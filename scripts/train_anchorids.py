@@ -93,7 +93,7 @@ def train_single_dataset(ds_name: str, args):
     except Exception:
         opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
         
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=1e-5)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=70, eta_min=1e-4)
     
     best_val_score = -1.0
     best_state = None
