@@ -16,7 +16,7 @@ Modern graph-based IDS research often equates larger, deeper, black-box GNNs wit
 1. **1-Hop Degree-Scaled Spatial GAT (`h=22, head_dim=12`):** Captures local host-interaction structure in a single message-passing layer without deep over-smoothing.
 2. **Asymmetric Flow-Degree Pooling (`62 -> 22`):** Combines endpoint embeddings (`h_u, h_v`), `15-D` transport features, and `3-D` directed degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) to separate scanners, victims, and normal clients.
 3. **Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`) + Causal GRU (`d_h=6`):** Modulates flow representations using 10-second snapshot context (`[g_mean, g_attn]`) across consecutive windows.
-4. **3-Prototype Benign Hyperspherical Cosine Head (`K_b=3`, `benign_bias=+0.50`):** Models multi-modal benign traffic using 3 learnable prototypes (`τ`, Continuous Power-Law Focal Loss `γ=1.5, α=0.35`) plus an eval-time benign logit margin (`+0.50`, 0 extra trainable params) that cuts False Alarm Rate by **2.87×**.
+4. **3-Prototype Benign Hyperspherical Cosine Head (`K_b=3`, `val`-calibrated `benign_bias ∈ [0, 0.50]`):** Models multi-modal benign traffic using 3 learnable prototypes (`τ`, Continuous Power-Law Focal Loss `γ=1.5, α=0.35`) plus a zero-retraining eval-time benign logit margin `b* ∈ [0.0, 0.50]` auto-tuned on `val` (`Macro-F1 - 0.10 · FAR`), which simultaneously **boosts 5-DS Mean Macro-F1 (+1.17%)** and **cuts Mean FAR by 1.86×** (or `2.87×` at fixed `+0.50`).
 
 ---
 
@@ -31,7 +31,7 @@ Modern graph-based IDS research often equates larger, deeper, black-box GNNs wit
 | `mfc_film` | `CompactMFC_FiLM` (`film_h=8`, `proto_dim=4`) | 665 | 665 | 665 | 665 |
 | `temporal_adapter` | `GRUCell(44, 6)` + `Linear(6, 22)` + gate | 1,091 | 1,091 | 1,091 | 1,091 |
 | `temp_attn` | `Linear(22, 1)` snapshot attention | 22 | 22 | 22 | 22 |
-| `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, `benign_bias=+0.50`) | 155 | 265 | 331 | 375 |
+| `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, `b* ∈ [0, 0.50]`) | 155 | 265 | 331 | 375 |
 | **Total Trainable Params** | **All modules combined** | **4,693** | **4,803** | **4,869** | **4,913** |
 
 ### Built-in Explainability (XAI)
@@ -44,7 +44,7 @@ Unlike opaque multi-layer GNNs that require post-hoc approximations, every stage
 | **Host Role** | Directed Degree Asymmetry (`deg_asym`) | Explicit `log1p(deg_out)`, `log1p(deg_in)`, and `deg_diff` expose scanner, victim, and normal client roles. |
 | **Transport** | `CompactMFC_FiLM` ($\gamma, \beta$, `gate`) | Per-flow FiLM scale/bias and gating values show how transport descriptors (`static_desc`, `proto_idx`) modulate each flow. |
 | **Temporal** | Snapshot Attention (`temp_attn`) & `residual_gate` ($\alpha$) | Quantifies how much historical `GRUCell` (`d_h=6`) context contributed versus the current 10s window. |
-| **Decision** | `HingeMultiProtoBenignHead` + `benign_bias=+0.50` | Geometric distances (`zn @ pn.t() / tau`) to $K_b=3$ Benign sub-prototypes with explicit `+0.50` eval FAR guard. |
+| **Decision** | `HingeMultiProtoBenignHead` + `b* ∈ [0, 0.50]` | Geometric distances (`zn @ pn.t() / tau`) to $K_b=3$ Benign sub-prototypes with zero-retraining `val`-calibrated FAR guard (`Macro-F1 - 0.10 · FAR`). |
 
 ---
 
@@ -170,6 +170,6 @@ python scripts/benchmark_inference.py
 
 - **Unified Baseline Protocol:** All 7 flow-level baselines (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `threed_ids.py`) in `models/baselines/` use the audited per-paper architectures trained under the identical supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences. *`TGN-IDS` (`tgn_ids.py`) is preserved from our 10s flow-level temporal adaptation under the same loss/split protocol, as the original TGN-IDS formulation targets graph/snapshot-level lateral movement detection rather than per-flow classification.
 - **Windowing Latency:** 10-second snapshot grouping enables `0.399 µs/flow` batched GPU inference, at the cost of up to 10s window-closure latency.
-- **Benign-Minority FAR Guard (`benign_bias=+0.50`):** On `NF-BoT-IoT` (`~1.8%` benign flows), eval-time `benign_bias=+0.50` cuts 3-seed FAR from `28.92%` down to `1.98%` (`1.83%`, `2.66%`, `1.46%`).
+- **Benign-Minority FAR Guard (`benign_bias`):** Adding an eval-time `benign_bias=+0.50` cuts `NF-BoT-IoT` 3-seed FAR from `28.92%` to `1.98%` (`1.83%`, `2.66%`, `1.46%`). Using `train_anchorids.py`'s automatic `val`-calibration (`b* ∈ [0.0, 0.50]` maximizing `Macro-F1 - 0.10 · FAR`, zero retraining) improves **both** 5-DS Mean Macro-F1 (`59.07% → 60.24%`) and Mean FAR (`13.26% → 7.11%`) across saved checkpoints.
 - **Offline Evaluation:** Benchmarks use static chronological splits rather than live streaming packet capture.
 - **License:** MIT — see [LICENSE](LICENSE).

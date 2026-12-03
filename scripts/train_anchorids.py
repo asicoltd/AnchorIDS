@@ -193,9 +193,44 @@ def train_single_dataset(ds_name: str, args):
     print(f"  Saved best model checkpoint to: {ckpt_path}")
     
     # Final Comprehensive Evaluation on Test Split
-    print(f"\n  Evaluating Best Model on Held-Out Test Split...")
     model.load_state_dict({k: v.to(DEVICE) for k, v in best_state.items()})
     model.eval()
+    model.classifier.benign_bias = 0.0
+
+    # Zero-retraining validation calibration of benign_bias in [0.0, 0.50] (Macro-F1 - 0.10 * FAR)
+    va_logits_list, va_targets_list = [], []
+    h_prev_cal = None
+    with torch.no_grad():
+        with torch.amp.autocast('cuda', dtype=torch.bfloat16):
+            for g0, g1 in va_slices:
+                bv, y, eb, ne, _ = va_store.slice_batch(g0, g1)
+                if ne == 0:
+                    continue
+                logits, _, _, _, h_next = model.forward_flow(
+                    bv.x, bv.edge_index, bv.edge_attr,
+                    batch_nodes=bv.batch, edge_batch=eb,
+                    h_prev=h_prev_cal,
+                    static_desc=bv.static_desc, proto_idx=bv.proto_idx, num_g=(g1 - g0)
+                )
+                h_prev_cal = h_next.detach() if h_next is not None else None
+                va_logits_list.append(logits.float().cpu())
+                va_targets_list.append(y.cpu())
+
+    if va_logits_list:
+        va_l = torch.cat(va_logits_list)
+        va_y = torch.cat(va_targets_list).numpy()
+        best_b, best_cal_score = 0.0, -1e9
+        for b in np.linspace(0.0, 0.50, 11):
+            l_mod = va_l.clone()
+            l_mod[:, benign_idx] += float(b)
+            mv = compute_metrics(va_y, l_mod.argmax(-1).numpy(), num_classes, class_names, benign_idx)
+            sc = mv['macro_f1'] - 0.10 * mv['far_fpr']
+            if sc > best_cal_score:
+                best_cal_score, best_b = sc, float(b)
+        model.classifier.benign_bias = best_b
+        print(f"  [VAL CALIBRATION] Auto-selected benign_bias = +{best_b:.2f} (Macro-F1 - 0.10*FAR)")
+
+    print(f"\n  Evaluating Best Model on Held-Out Test Split...")
     
     test_preds = []
     test_targets = []

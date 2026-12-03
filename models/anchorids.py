@@ -318,7 +318,7 @@ class HingeMultiProtoBenignHead(nn.Module):
 
     def __init__(self, hidden_dim: int = 22, num_classes: int = 10, benign_idx: int = 0,
                  kb: int = 3, init_tau: float = 0.10, hinge_cos: float = 0.35,
-                 benign_bias: float = 0.50):
+                 benign_bias: float = 0.0):
         super().__init__()
         if not (0 <= benign_idx < num_classes):
             raise ValueError(f"Invalid benign_idx={benign_idx} for num_classes={num_classes}")
@@ -379,7 +379,7 @@ class AnchorIDS(nn.Module):
     def __init__(self, in_dim: int = 8, edge_dim: int = 15, hidden_dim: int = 22,
                  head_dim: int = 12, film_hidden_dim: int = 8, proto_dim: int = 4,
                  d_h: int = 6, num_classes: int = 10, benign_idx: int = 0,
-                 kb: int = 3, init_tau: float = 0.10, benign_bias: float = 0.50,
+                 kb: int = 3, init_tau: float = 0.10, benign_bias: float = 0.0,
                  ortho_w: float = 0.005, gate_w: float = 0.02, bidir_gat: bool = True,
                  avg_degree: float = 5.0, dropout: float = 0.05):
         super().__init__()
