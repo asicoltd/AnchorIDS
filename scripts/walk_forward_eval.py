@@ -705,11 +705,16 @@ def main():
         else:
             seen_ids = set()
             replay_pairs = []
-            for _, glist in replay_by_cls.items():
-                for cid, g in glist[-args.replay_per_class:]:
+            # Select up to replay_per_class unique graphs per class (rarest classes first)
+            for _, glist in sorted(replay_by_cls.items(), key=lambda kv: len(kv[1])):
+                picked = 0
+                for cid, g in reversed(glist):
                     if cid not in seen_ids:
                         seen_ids.add(cid)
                         replay_pairs.append((cid, g))
+                        picked += 1
+                        if picked >= args.replay_per_class:
+                            break
             replay_pairs.sort(key=lambda pair: pair[0])
             replay_graphs = [g for _, g in replay_pairs]
             n_replay = len(replay_graphs)

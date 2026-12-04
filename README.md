@@ -121,7 +121,7 @@ Full per-seed JSON logs (including per-class F1 scores) are stored in [results/a
 
 ### 4.4 Experiment 2: Uncapped Walk-Forward Prequential Benchmark (`--mode continual`, 259 1-Hour Blocks, 14.78M Test Flows)
 
-To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapped`), all 8 flow-level models are evaluated chronologically block-by-block across **259 1-hour blocks** (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`) with zero-leakage per-block Z-score normalization and bounded attack replay (`scripts/walk_forward_eval.py --mode continual --lg_chunk_size 1000`). See [DATASET.md](DATASET.md) for full protocol details.
+To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapped`), all 8 flow-level models are evaluated chronologically block-by-block across **259 1-hour blocks** (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`) with zero-leakage per-block Z-score normalization and bounded attack replay (`scripts/walk_forward_eval.py --mode continual --lg_chunk_size 1000`). **Prequential Protocol Note:** Each block's test slice (`b_te`) is evaluated **pre-update** before its delayed labels enter the chronological, deduplicated replay buffer (`replay_by_cls`) for subsequent blocks (`b + 1, ...`). See [DATASET.md](DATASET.md) for full protocol details.
 
 ![Uncapped Walk-Forward Mean Pooled Macro-F1](assets/chart_wf_pooled_macro_f1.png)
 
