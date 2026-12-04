@@ -99,7 +99,7 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 ![AnchorIDS Operational & Detection Metrics](assets/chart_anchorids_operational.png)
 
-| Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
+| Dataset | Macro-F1 | Flow Acc | FAR (FPR) | Binary ROC-AUC | Binary PR-AUC | Binary Prec | Binary Rec |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | `Edge-IIoTset` | 74.74% | 97.82% | 2.12% | 99.99% | 100.00% | 99.48% | 99.93% |
 | `NF-UNSW-NB15` | 44.53% | 96.59% | 0.07% | 100.00% | 99.97% | 99.27% | 99.72% |
@@ -109,6 +109,15 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 | **5-Dataset Mean** | **73.09%** | **96.90%** | **8.01%** | **99.39%** | **99.28%** | **97.37%** | **97.87%** |
 
 Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
+
+**Per-Class F1 Highlights (3-Seed Mean, Best vs. Worst Classes):**
+- `Edge-IIoTset`: Best `DDoS_ICMP (100.0%)`, `DDoS_TCP (100.0%)` | Worst `Uploading (11.8%)`, `DDoS_HTTP (33.4%)`
+- `NF-UNSW-NB15`: Best `Benign (100.0%)`, `Generic (75.4%)` | Worst `Worms (0.0%)`, `DoS (0.4%)`
+- `NF-BoT-IoT`: Best `DoS (99.3%)`, `DDoS (99.1%)` | Worst `Benign (42.8%)`, `Theft (83.9%)`
+- `NF-ToN-IoT`: Best `Backdoor (99.2%)`, `dos (98.1%)` | Worst `mitm (50.4%)`, `scanning (51.4%)`
+- `NF-CSE-CIC-IDS2018`: Best `FTP-BruteForce (100.0%)`, `DDOS_attack-HOIC (99.9%)` | Worst `Brute_Force_-Web (9.8%)`, `SQL_Injection (10.9%)`
+
+*(Component-wise ablations — `full`, `no_gat`, `no_deg_asym`, `no_film`, `no_gru`, `no_kb3` — can be reproduced via `python scripts/run_ablation.py --dataset Edge-IIoTset`.)*
 
 ### 4.4 Experiment 2: Uncapped Walk-Forward Prequential Benchmark (`--mode continual`, 259 1-Hour Blocks, 14.78M Test Flows)
 
@@ -159,16 +168,16 @@ python scripts/train_anchorids.py --dataset NF-UNSW-NB15 --epochs 50 --patience 
 python scripts/benchmark_inference.py
 ```
 
-**Measured Throughput (`scripts/benchmark_inference.py`):**
-- **CPU (Desktop):** `0.4888 µs/flow` (`2.046 M flows/s`, `18.76 KB` FP32 weights)
-- **CUDA (RTX 3080 Ti):** `0.399 µs/flow` (`2.506 M flows/s`, `28.58 MB` peak VRAM)
-- **Edge CPU (Raspberry Pi 4 Model B, 4GB `aarch64`):** `9.8278 µs/flow` (`0.102 M flows/s`, `18.76 KB` FP32 weights)
+**Measured Throughput & Memory (`scripts/benchmark_inference.py`, `C=10`, `18.76 KB` FP32 / `9.38 KB` FP16 / `4.69 KB` INT8):**
+- **CPU (Desktop):** `0.5828 µs/flow` (`1.716 M flows/s`) model-only | `0.1223 µs/flow` prep | `0.7052 µs/flow` (`1.418 M flows/s`) end-to-end
+- **CUDA (RTX 3080 Ti):** `0.478 µs/flow` (`2.092 M flows/s`) model-only | `0.1462 µs/flow` prep | `0.6243 µs/flow` (`1.602 M flows/s`) end-to-end | `29.5 MB` peak VRAM
+- **Edge CPU (Raspberry Pi 4 Model B, 4GB `aarch64`):** `9.8278 µs/flow` (`0.102 M flows/s`) model-only
 
 ---
 
 ## 6. Scope, Limitations & License
 
-- **Unified Baseline Protocol:** All 7 flow-level baselines (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `threed_ids.py`) in `models/baselines/` use the audited per-paper architectures trained under the identical supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences. *`TGN-IDS` (`tgn_ids.py`) is preserved from our 10s flow-level temporal adaptation under the same loss/split protocol, as the original TGN-IDS formulation targets graph/snapshot-level lateral movement detection rather than per-flow classification.
+- **Unified Baseline Protocol & Input Parity:** All 7 flow-level baselines (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `threed_ids.py`) in `models/baselines/` use the audited per-paper architectures trained under the identical supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) on the same `15-D` `EDGE_COLS` + `8-D` `NODE_COLS` inputs (while `AnchorIDS` additionally derives `static_desc`, `proto_idx`, and `3-D deg_asym`). *`TGN-IDS` (`tgn_ids.py`) is preserved from our 10s flow-level temporal adaptation under the same loss/split protocol, as the original TGN-IDS formulation targets graph/snapshot-level lateral movement detection rather than per-flow classification.
 - **Windowing Latency:** 10-second snapshot grouping enables `0.399 µs/flow` batched GPU inference, at the cost of up to 10s window-closure latency.
 - **Benign-Minority Variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
 - **Offline Evaluation:** Benchmarks use static chronological splits rather than live streaming packet capture.

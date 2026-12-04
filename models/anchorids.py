@@ -294,24 +294,21 @@ class MeanMaxTemporalAdapter(nn.Module):
         super().__init__()
         self.d = d
         self.d_h = d_h
-        self.gru = nn.GRUCell(2 * d, d_h)
+        self.gru = nn.GRU(2 * d, d_h, num_layers=1, batch_first=False)
         self.proj = nn.Linear(d_h, d)
         self.residual_gate = nn.Parameter(torch.tensor(-2.0))
 
     def forward(self, graph_z: torch.Tensor, h_prev: torch.Tensor = None):
-        num_g = graph_z.size(0)
         if h_prev is not None and h_prev.numel() > 0:
-            h_t = h_prev[-1:].contiguous()
+            hx = h_prev[-1:].unsqueeze(0).float().contiguous()  # (1, 1, d_h)
         else:
-            h_t = torch.zeros(1, self.d_h, device=graph_z.device, dtype=graph_z.dtype)
+            hx = torch.zeros(1, 1, self.d_h, device=graph_z.device, dtype=torch.float32)
 
-        h_seq = []
-        for t in range(num_g):
-            h_t = self.gru(graph_z[t : t + 1], h_t)
-            h_seq.append(h_t)
-        z_temporal = self.proj(torch.cat(h_seq, dim=0))
+        with torch.amp.autocast(graph_z.device.type, enabled=False):
+            out, h_n = self.gru(graph_z.float().unsqueeze(1), hx)
+            z_temporal = self.proj(out.squeeze(1))
         alpha = torch.sigmoid(self.residual_gate)
-        return z_temporal, alpha, h_t
+        return z_temporal.to(graph_z.dtype), alpha, h_n.squeeze(0)
 
 
 class HingeMultiProtoBenignHead(nn.Module):
