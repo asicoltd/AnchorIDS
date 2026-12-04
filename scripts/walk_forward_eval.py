@@ -403,6 +403,7 @@ def run_epoch_train(
     lg_chunk_size: int = 1000,
     block_cache: Optional[dict] = None,
     split_key: str = "train",
+    n_replay: int = 0,
 ):
     model.train()
     h_prev = None
@@ -410,6 +411,8 @@ def run_epoch_train(
     n_edges = 0
 
     for g_idx, (x, ei, ea, sd, pidx, y, eb) in enumerate(items):
+        if g_idx <= n_replay:
+            h_prev = None
         E = ei.size(1)
         if E == 0:
             continue
@@ -685,10 +688,12 @@ def main():
     block_results = []
     pooled_true, pooled_pred, pooled_prob = [], [], []
     need_descriptors = (args.model == "AnchorIDS")
+    chrono_counter = 0
     t0 = time.time()
 
     for idx, (bid, b_tr, b_va, b_te) in enumerate(blocks):
         if args.mode == "expanding":
+            n_replay = 0
             train_graphs = past_all_graphs + b_tr
             model = FlowModelAdapter(
                 model_name=args.model,
@@ -698,9 +703,16 @@ def main():
                 edge_dim=edge_dim,
             ).to(device)
         else:
-            replay_graphs = []
+            seen_ids = set()
+            replay_pairs = []
             for _, glist in replay_by_cls.items():
-                replay_graphs.extend(glist[-args.replay_per_class:])
+                for cid, g in glist[-args.replay_per_class:]:
+                    if cid not in seen_ids:
+                        seen_ids.add(cid)
+                        replay_pairs.append((cid, g))
+            replay_pairs.sort(key=lambda pair: pair[0])
+            replay_graphs = [g for _, g in replay_pairs]
+            n_replay = len(replay_graphs)
             train_graphs = replay_graphs + b_tr
             model = continual_model
 
@@ -728,6 +740,7 @@ def main():
             run_epoch_train(
                 model, tr_items, optimizer, criterion, device,
                 lg_chunk_size=args.lg_chunk_size, block_cache=block_cache, split_key="train",
+                n_replay=n_replay,
             )
             scheduler.step()
             val_f1 = eval_val_f1_only(
@@ -792,9 +805,11 @@ def main():
         past_all_graphs.extend(b_tr + b_va + b_te)
         if args.mode == "continual":
             for g in (b_tr + b_va + b_te):
+                cid = chrono_counter
+                chrono_counter += 1
                 for c in torch.unique(g.y).tolist():
                     if c != benign_idx:
-                        replay_by_cls[c].append(g)
+                        replay_by_cls[c].append((cid, g))
 
     y_t = np.concatenate(pooled_true)
     y_p = np.concatenate(pooled_pred)
