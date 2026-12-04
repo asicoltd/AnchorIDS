@@ -39,8 +39,6 @@ def precompute_edge_descriptors(raw_edge_attr: torch.Tensor):
     min_ip_len = torch.clamp(raw_edge_attr[:, 5], min=0.0)
     max_ip_len = torch.clamp(raw_edge_attr[:, 6], min=0.0)
     pkt_size = torch.clamp(raw_edge_attr[:, 7], min=0.0)
-    min_ttl = torch.clamp(raw_edge_attr[:, 8], min=0.0, max=255.0)
-    max_ttl = torch.clamp(raw_edge_attr[:, 9], min=0.0, max=255.0)
     win_in = torch.clamp(raw_edge_attr[:, 10], min=0.0)
     win_out = torch.clamp(raw_edge_attr[:, 11], min=0.0)
     c_flags = torch.clamp(raw_edge_attr[:, 12], min=0.0, max=63.0)
@@ -65,11 +63,11 @@ def precompute_edge_descriptors(raw_edge_attr: torch.Tensor):
     dur_features = torch.stack([tau, torch.log1p(tau)], dim=-1)
     pkt_bound_features = torch.stack([torch.log1p(min_ip_len), torch.log1p(max_ip_len)], dim=-1)
     
-    # Feature 8 & 9: Normalized transport ports or legacy TTL
+    # Feature 8 & 9: Pre-normalized [0, 1] ports or raw 0..65535 ports
     f8 = torch.clamp(raw_edge_attr[:, 8], min=0.0)
     f9 = torch.clamp(raw_edge_attr[:, 9], min=0.0)
-    feat_8_norm = f8 if (f8.numel() > 0 and f8.max() <= 1.0) else (f8 / 255.0).clamp(max=1.0)
-    feat_9_norm = f9 if (f9.numel() > 0 and f9.max() <= 1.0) else (f9 / 255.0).clamp(max=1.0)
+    feat_8_norm = f8 if (f8.numel() > 0 and f8.max() <= 1.0) else (torch.log1p(f8) / 11.1).clamp(max=1.0)
+    feat_9_norm = f9 if (f9.numel() > 0 and f9.max() <= 1.0) else (torch.log1p(f9) / 11.1).clamp(max=1.0)
     ttl_or_port_features = torch.stack([feat_8_norm, feat_9_norm], dim=-1)
 
     win_features = torch.stack([torch.log1p(win_in) / 10.0, torch.log1p(win_out) / 10.0], dim=-1)
@@ -302,15 +300,18 @@ class MeanMaxTemporalAdapter(nn.Module):
 
     def forward(self, graph_z: torch.Tensor, h_prev: torch.Tensor = None):
         num_g = graph_z.size(0)
-        if h_prev is None or h_prev.size(0) != num_g:
-            if h_prev is not None and h_prev.numel() > 0:
-                h_prev = h_prev.mean(dim=0, keepdim=True).expand(num_g, self.d_h).contiguous()
-            else:
-                h_prev = torch.zeros(num_g, self.d_h, device=graph_z.device, dtype=graph_z.dtype)
-        h_next = self.gru(graph_z, h_prev)
-        z_temporal = self.proj(h_next)
+        if h_prev is not None and h_prev.numel() > 0:
+            h_t = h_prev[-1:].contiguous()
+        else:
+            h_t = torch.zeros(1, self.d_h, device=graph_z.device, dtype=graph_z.dtype)
+
+        h_seq = []
+        for t in range(num_g):
+            h_t = self.gru(graph_z[t : t + 1], h_t)
+            h_seq.append(h_t)
+        z_temporal = self.proj(torch.cat(h_seq, dim=0))
         alpha = torch.sigmoid(self.residual_gate)
-        return z_temporal, alpha, h_next
+        return z_temporal, alpha, h_t
 
 
 class HingeMultiProtoBenignHead(nn.Module):

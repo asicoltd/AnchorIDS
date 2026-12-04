@@ -112,7 +112,7 @@ def run_unit_tests():
     print(f"[TEST 5] Batched forward_flow: logits={b_logits.shape}, z_final={b_z_final.shape}, h_next={b_h_next.shape}")
     assert b_logits.shape == (total_edges, 10), f"Expected ({total_edges}, 10), got {b_logits.shape}"
     assert b_z_final.shape == (total_edges, 22), f"Expected ({total_edges}, 22), got {b_z_final.shape}"
-    assert b_h_next.shape == (num_graphs, 6), f"Expected ({num_graphs}, 6), got {b_h_next.shape}"
+    assert b_h_next.shape == (1, 6), f"Expected (1, 6), got {b_h_next.shape}"
     assert model_10.last_ortho_reg is not None and model_10.last_ortho_reg.item() >= 0.0
 
     # 5. Backward pass gradient check
@@ -123,8 +123,41 @@ def run_unit_tests():
     assert all(not math.isnan(g) and not math.isinf(g) for g in grad_norms), "NaN/Inf in gradients!"
     print(f"[TEST 6] Backward pass successful: computed {len(grad_norms)} parameter gradients (max grad={max(grad_norms):.4f})")
 
+    # 6. Raw port normalization check (ports > 255 must remain distinct)
+    raw_ports_ea = torch.zeros(3, 15)
+    raw_ports_ea[:, 4] = 1.0
+    raw_ports_ea[:, 8] = torch.tensor([443.0, 8080.0, 65535.0])
+    raw_ports_ea[:, 9] = torch.tensor([80.0, 3306.0, 50000.0])
+    sd_ports, _, _ = precompute_edge_descriptors(raw_ports_ea)
+    assert sd_ports[0, 9] < sd_ports[1, 9] < sd_ports[2, 9] <= 1.0, "Raw src_ports > 255 collapsed!"
+    assert sd_ports[0, 10] < sd_ports[1, 10] < sd_ports[2, 10] <= 1.0, "Raw dst_ports > 255 collapsed!"
+    print(f"[TEST 7] Raw port normalization verified (src_port 443/8080/65535 -> {sd_ports[:, 9].tolist()})")
+
+    # 7. Batch-size invariance check (batch of 4 vs 1+3 vs 1+1+1+1)
+    model_10.eval()
+    with torch.no_grad():
+        logits_b4, _, _, _, _ = model_10.forward_flow(
+            bx, b_edge_index, norm_ea,
+            batch_nodes=b_node_batch, edge_batch=b_edge_batch,
+            static_desc=static_desc, proto_idx=proto_idx, num_g=num_graphs
+        )
+        seq_logits = []
+        hp = None
+        for g_i in range(num_graphs):
+            n0, n1 = g_i * nodes_per_g, (g_i + 1) * nodes_per_g
+            e0, e1 = g_i * edges_per_g, (g_i + 1) * edges_per_g
+            lg, _, _, _, hp = model_10.forward_flow(
+                bx[n0:n1], b_edge_index[:, e0:e1] - n0, norm_ea[e0:e1],
+                static_desc=static_desc[e0:e1], proto_idx=proto_idx[e0:e1], h_prev=hp, num_g=1
+            )
+            seq_logits.append(lg)
+        logits_b1 = torch.cat(seq_logits, dim=0)
+        max_diff = (logits_b4 - logits_b1).abs().max().item()
+        assert max_diff < 1e-5, f"Batch-size variance too high: max_diff={max_diff}"
+    print(f"[TEST 8] Batch-size invariance verified (batch=4 vs 1+1+1+1 max |diff| = {max_diff:.2e})")
+
     print("\n" + "=" * 80)
-    print(" ALL 6 ANCHORIDS UNIT TESTS PASSED WITH 100% SUCCESS!")
+    print(" ALL 8 ANCHORIDS UNIT TESTS PASSED WITH 100% SUCCESS!")
     print(f" Trainable Parameters Verified: {n_params_10:,d} (10 classes)")
     print("=" * 80)
 
