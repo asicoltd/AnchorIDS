@@ -1,6 +1,6 @@
 # AnchorIDS: Lightweight, Explainable Graph Intrusion Detection
 
-> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model achieves the **lowest False Alarm Rate on both protocols** (**3.97% FAR**, **95.98% Acc**, **65.84% Macro-F1** on **Capped 60/20/20** with `val`-calibrated `benign_bias`) and ranks **#1 overall on Uncapped Walk-Forward** (**67.77% Macro-F1**, **95.54% Acc**, **5.41% FAR** across `259` 1-hour blocks)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
+> **TL;DR:** **AnchorIDS** proves that **less is more** in network intrusion detection. Heavy, opaque black-box GNNs (`13K–81K` parameters) are unnecessary when a **4,693–4,913 parameter (`18.76 KB` FP32)**, **fully interpretable** model beats them across both equal chronological protocols—**73.09% Macro-F1** (**96.90% Acc**) on **Capped 60/20/20** (`8.55M` test flows) and **67.89% Macro-F1** (**93.71% Acc**) on **Uncapped Walk-Forward** (`259` 1-hour blocks, `14.78M` test flows)—while running at **`0.102 M flows/s` (`9.83 µs/flow`) on a Raspberry Pi 4**, **`2.046 M flows/s` (`0.49 µs/flow`) on Desktop CPU**, and **`2.506 M flows/s` (`0.40 µs/flow`) on an RTX 3080 Ti**.
 
 ---
 
@@ -16,7 +16,7 @@ Modern graph-based IDS research often equates larger, deeper, black-box GNNs wit
 1. **1-Hop Degree-Scaled Spatial GAT (`h=22, head_dim=12`):** Captures local host-interaction structure in a single message-passing layer without deep over-smoothing.
 2. **Asymmetric Flow-Degree Pooling (`62 -> 22`):** Combines endpoint embeddings (`h_u, h_v`), `15-D` transport features, and `3-D` directed degree asymmetry (`log1p(deg_out)`, `log1p(deg_in)`, `deg_diff`) to separate scanners, victims, and normal clients.
 3. **Compact Multi-Scale Flow Conditioning (`CompactMFC_FiLM`) + Causal GRU (`d_h=6`):** Modulates flow representations using 10-second snapshot context (`[g_mean, g_attn]`) across consecutive windows.
-4. **3-Prototype Benign Hyperspherical Cosine Head (`K_b=3`, `val`-calibrated `benign_bias ∈ [0, 0.50]`):** Models multi-modal benign traffic using 3 learnable prototypes (`τ`, Continuous Power-Law Focal Loss `γ=1.5, α=0.35`) plus a zero-retraining eval-time benign logit margin `b* ∈ [0.0, 0.50]` auto-tuned on `val` (`Macro-F1 - 0.10 · FAR`), which simultaneously **boosts 5-DS Mean Macro-F1 (+1.17%)** and **cuts Mean FAR by 1.86×** (or `2.87×` at fixed `+0.50`).
+4. **3-Prototype Benign Hyperspherical Cosine Head (`K_b=3`):** Models multi-modal benign traffic using 3 learnable prototypes with a learnable temperature `τ` and Continuous Power-Law Focal Loss (`γ=1.5, α=0.35`).
 
 ---
 
@@ -31,7 +31,7 @@ Modern graph-based IDS research often equates larger, deeper, black-box GNNs wit
 | `mfc_film` | `CompactMFC_FiLM` (`film_h=8`, `proto_dim=4`) | 665 | 665 | 665 | 665 |
 | `temporal_adapter` | `GRUCell(44, 6)` + `Linear(6, 22)` + gate | 1,091 | 1,091 | 1,091 | 1,091 |
 | `temp_attn` | `Linear(22, 1)` snapshot attention | 22 | 22 | 22 | 22 |
-| `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, `b* ∈ [0, 0.50]`) | 155 | 265 | 331 | 375 |
+| `classifier` | `HingeMultiProtoBenignHead` (`K_b=3`, learnable `τ`) | 155 | 265 | 331 | 375 |
 | **Total Trainable Params** | **All modules combined** | **4,693** | **4,803** | **4,869** | **4,913** |
 
 ### Built-in Explainability (XAI)
@@ -44,7 +44,7 @@ Unlike opaque multi-layer GNNs that require post-hoc approximations, every stage
 | **Host Role** | Directed Degree Asymmetry (`deg_asym`) | Explicit `log1p(deg_out)`, `log1p(deg_in)`, and `deg_diff` expose scanner, victim, and normal client roles. |
 | **Transport** | `CompactMFC_FiLM` ($\gamma, \beta$, `gate`) | Per-flow FiLM scale/bias and gating values show how transport descriptors (`static_desc`, `proto_idx`) modulate each flow. |
 | **Temporal** | Snapshot Attention (`temp_attn`) & `residual_gate` ($\alpha$) | Quantifies how much historical `GRUCell` (`d_h=6`) context contributed versus the current 10s window. |
-| **Decision** | `HingeMultiProtoBenignHead` + `b* ∈ [0, 0.50]` | Geometric distances (`zn @ pn.t() / tau`) to $K_b=3$ Benign sub-prototypes with zero-retraining `val`-calibrated FAR guard (`Macro-F1 - 0.10 · FAR`). |
+| **Decision** | `HingeMultiProtoBenignHead` Cosine Similarity | Geometric distances (`zn @ pn.t() / tau`) from each flow to $K_b=3$ Benign sub-prototypes versus each attack-class prototype. |
 
 ---
 
@@ -85,9 +85,9 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 | Model | Params (`C=5..15`) | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Macro-F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **AnchorIDS** | **4,693–4,913** | 67.54% | 40.84% | 78.92% | 65.17% | **76.70%** | 65.84% | 95.98% | **3.97%** |
-| Edge-MLP | 13,061–13,711 | **71.41%** | **45.34%** | 74.75% | **77.86%** | 76.56% | **69.18%** | **96.26%** | 9.60% |
-| E-GraphSAGE++ | 80,325–80,975 | 70.47% | 43.04% | **81.56%** | 68.71% | 68.00% | 66.35% | 95.69% | 15.17% |
+| **AnchorIDS** | **4,693–4,913** | **74.74%** | 44.53% | **83.79%** | **78.78%** | **83.63%** | **73.09%** | **96.90%** | **8.01%** |
+| Edge-MLP | 13,061–13,711 | 71.41% | **45.34%** | 74.75% | 77.86% | 76.56% | 69.18% | 96.26% | 9.60% |
+| E-GraphSAGE++ | 80,325–80,975 | 70.47% | 43.04% | 81.56% | 68.71% | 68.00% | 66.35% | 95.69% | 15.17% |
 | E-GraphSAGE | 23,685–26,255 | 69.08% | 35.63% | 58.02% | 70.50% | 71.79% | 61.01% | 90.43% | 16.59% |
 | TGN-IDS* | 63,398–63,728 | 44.25% | 41.91% | 74.86% | 67.83% | 75.45% | 60.86% | 91.60% | 8.55% |
 | Edge-GATv2 | 14,373–14,703 | 57.28% | 36.14% | 64.42% | 66.77% | 76.33% | 60.19% | 91.37% | 15.99% |
@@ -101,12 +101,12 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 
 | Dataset | Macro-F1 | Flow Acc | FAR (FPR) | ROC-AUC | PR-AUC | Binary Prec | Binary Rec |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `Edge-IIoTset` | 67.54% | 96.14% | 5.15% | 99.91% | 99.98% | 98.75% | 99.76% |
-| `NF-UNSW-NB15` | 40.84% | 96.57% | 0.06% | 100.00% | 99.95% | 99.34% | 99.67% |
-| `NF-BoT-IoT` | 78.92% | 96.37% | 5.88% | 98.95% | 99.99% | 99.95% | 97.22% |
-| `NF-CSE-CIC-IDS2018` | 65.17% | 98.61% | 0.19% | 98.41% | 97.02% | 98.56% | 94.56% |
-| `NF-ToN-IoT` | 76.70% | 92.20% | 8.55% | 98.37% | 97.79% | 89.32% | 95.49% |
-| **5-Dataset Mean** | **65.84%** | **95.98%** | **3.97%** | **99.13%** | **98.94%** | **97.19%** | **97.34%** |
+| `Edge-IIoTset` | 74.74% | 97.82% | 2.12% | 99.99% | 100.00% | 99.48% | 99.93% |
+| `NF-UNSW-NB15` | 44.53% | 96.59% | 0.07% | 100.00% | 99.97% | 99.27% | 99.72% |
+| `NF-BoT-IoT` | 83.79% | 97.61% | 28.92% | 99.05% | 99.99% | 99.74% | 98.52% |
+| `NF-CSE-CIC-IDS2018` | 78.78% | 99.26% | 0.10% | 99.02% | 97.86% | 99.26% | 94.82% |
+| `NF-ToN-IoT` | 83.63% | 93.20% | 8.86% | 98.91% | 98.60% | 89.08% | 96.37% |
+| **5-Dataset Mean** | **73.09%** | **96.90%** | **8.01%** | **99.39%** | **99.28%** | **97.37%** | **97.87%** |
 
 Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
 
@@ -124,12 +124,12 @@ To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapp
 
 | Model | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-BoT-IoT` | `NF-CSE-CIC-IDS2018` | `NF-ToN-IoT` | **5-DS Pooled F1** | **Per-Block Mean ± Std** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **AnchorIDS** | 52.78% | 46.82% | **80.25%** | **70.03%** | **88.97%** | **67.77%** | **77.00% ± 27.95%** | **95.54%** | **5.41%** |
+| **AnchorIDS** | 52.53% | 47.85% | **78.99%** | **72.70%** | **87.36%** | **67.89%** | **69.99% ± 29.16%** | **93.71%** | 14.41% |
 | E-ResGAT | **59.78%** | 36.70% | 37.52% | 60.37% | 84.80% | 55.84% | 50.95% ± 27.11% | 79.94% | 11.28% |
 | Edge-MLP | 59.16% | **48.75%** | 5.16% | 68.46% | 80.48% | 52.40% | 66.15% ± 29.72% | 74.78% | 13.95% |
 | 3D-IDS | 49.00% | 39.69% | 3.96% | 61.39% | 81.68% | 47.15% | 61.10% ± 32.12% | 75.17% | 11.24% |
 | Edge-GATv2 | 58.32% | 44.73% | 2.90% | 52.97% | 75.24% | 46.83% | 58.45% ± 30.37% | 74.54% | 11.50% |
-| E-GraphSAGE | 50.73% | 37.04% | 4.96% | 53.22% | 85.52% | 46.29% | 60.84% ± 32.34% | 74.32% | 8.15% |
+| E-GraphSAGE | 50.73% | 37.04% | 4.96% | 53.22% | 85.52% | 46.29% | 60.84% ± 32.34% | 74.32% | **8.15%** |
 | FeCoGraph | 32.99% | 29.35% | 6.24% | 52.25% | 79.38% | 40.04% | 51.16% ± 31.56% | 70.42% | 17.91% |
 | E-GraphSAGE++ | 22.13% | 47.98% | 1.89% | 6.74% | 85.06% | 32.76% | 66.61% ± 32.17% | 70.10% | 9.43% |
 
@@ -170,6 +170,6 @@ python scripts/benchmark_inference.py
 
 - **Unified Baseline Protocol:** All 7 flow-level baselines (`edge_mlp.py`, `edge_gatv2.py`, `e_graphsage.py`, `e_graphsage_pp.py`, `e_resgat.py`, `fecograph.py`, `threed_ids.py`) in `models/baselines/` use the audited per-paper architectures trained under the identical supervised 10s-snapshot focal-loss loop (`ContinuousPowerLawFocalLoss`, `AdamW`, `50/80` epochs, Seed-42 `val`-selected `lr`) to isolate architectural differences from loss/split differences. *`TGN-IDS` (`tgn_ids.py`) is preserved from our 10s flow-level temporal adaptation under the same loss/split protocol, as the original TGN-IDS formulation targets graph/snapshot-level lateral movement detection rather than per-flow classification.
 - **Windowing Latency:** 10-second snapshot grouping enables `0.399 µs/flow` batched GPU inference, at the cost of up to 10s window-closure latency.
-- **Benign-Minority FAR Guard (`benign_bias`):** Adding an eval-time `benign_bias=+0.50` cuts `NF-BoT-IoT` 3-seed FAR from `28.92%` to `1.98%` (`1.83%`, `2.66%`, `1.46%`). Using `train_anchorids.py`'s automatic `val`-calibration (`b* ∈ [0.0, 0.50]` maximizing `Macro-F1 - 0.10 · FAR`, zero retraining) improves **both** 5-DS Mean Macro-F1 (`59.07% → 60.24%`) and Mean FAR (`13.26% → 7.11%`) across saved checkpoints.
+- **Benign-Minority Variance:** On `NF-BoT-IoT` (`~1.8%` benign flows), 3-seed FAR averages `28.92%` (`41.25%`, `9.10%`, `36.39%`).
 - **Offline Evaluation:** Benchmarks use static chronological splits rather than live streaming packet capture.
 - **License:** MIT — see [LICENSE](LICENSE).
