@@ -242,19 +242,26 @@ def eval_dataset(ds_name: str, ds_cfg: dict, seed: int = 42, datasets_dir: str =
 
 
 def main():
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args()
+    seed = args.seed
+
     default_ds_dir = os.path.join(ROOT, "datasets")
     if not os.path.exists(os.path.join(default_ds_dir, "EdgeIIoTset_v13_10m", "graphs")):
         alt_dir = os.path.join(os.path.dirname(ROOT), "MC-STGAT-IDS-V14", "datasets")
         if os.path.exists(alt_dir):
             default_ds_dir = alt_dir
 
-    out_path = os.path.join(ROOT, "results", "classical_baselines_results.json")
+    suffix = "" if seed == 42 else f"_seed{seed}"
+    out_path = os.path.join(ROOT, "results", f"classical_baselines_results{suffix}.json")
     all_res = json.load(open(out_path)) if os.path.exists(out_path) else {}
     for ds_name, ds_cfg in DATASET_CONFIGS.items():
         if ds_name in all_res:
             print(f"\n[SKIP] {ds_name} already in {out_path}")
             continue
-        all_res[ds_name] = eval_dataset(ds_name, ds_cfg, seed=42, datasets_dir=default_ds_dir)
+        all_res[ds_name] = eval_dataset(ds_name, ds_cfg, seed=seed, datasets_dir=default_ds_dir)
         with open(out_path, "w") as f:
             json.dump(all_res, f, indent=2)
 
@@ -269,7 +276,7 @@ def main():
                 for g in gs:
                     g.edge_y = g.y
                 pickle.dump(gs, open(p, "wb"))
-        all_res["GothamDataset2025"] = eval_dataset("GothamDataset2025", {"dir_name": "gotham_10s"}, seed=42, datasets_dir=gotham_root)
+        all_res["GothamDataset2025"] = eval_dataset("GothamDataset2025", {"dir_name": "gotham_10s"}, seed=seed, datasets_dir=gotham_root)
         with open(out_path, "w") as f:
             json.dump(all_res, f, indent=2)
 
