@@ -40,3 +40,13 @@ To evaluate streaming deployment without burst sampling or static split assumpti
 * **1-Hour Chronological Blocks (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`):** Snapshots are partitioned by `floor(window_start_unix / 3600)` into non-overlapping 1-hour blocks with strict 1-minute purge gaps separating Train, Validation, and Test windows. Only complete blocks containing all three splits are evaluated.
 * **Zero-Leakage Per-Block Normalization:** At block $b$, feature Z-score statistics ($\mu, \sigma$) are fit strictly on past observed history ($B_{1..b-1}$) plus $B_b(\text{Train})$—never touching Validation or Test flows.
 * **Continual Replay (`--mode continual`):** Each model walks forward sequentially across blocks, fine-tuning on $B_b(\text{Train})$ combined with a bounded attack replay buffer (`--replay_per_class 8` snapshots per seen attack class) under `ContinuousPowerLawFocalLoss` ($\gamma=1.5, \alpha=0.35$).
+
+## Preprocessed Split Checksums (SHA-256 Prefix)
+
+| Dataset | `train_graphs.pkl` | `val_graphs.pkl` | `test_graphs.pkl` |
+|---|---|---|---|
+| `Edge-IIoTset` | `094af1cc005a8cf1` | `28b873e9119e3581` | `22aa6947d53fe331` |
+| `NF-UNSW-NB15` | `b32b79f2bec62e76` | `aa87fb3e49c5309c` | `0714860c033c5366` |
+| `NF-BoT-IoT` | `7325997c1b839c1e` | `d0d3e4b870f5d397` | `14dafbe234273191` |
+| `NF-ToN-IoT` | `8a15e2346ae27a98` | `a3c0358224c12b83` | `a73e20c38b3e9110` |
+| `NF-CSE-CIC-IDS2018` | `0a3aa9ca9ea59e12` | `f222a884be415afb` | `c505ef5287b89913` |

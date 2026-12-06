@@ -125,6 +125,17 @@ Full per-seed JSON logs (including per-class F1 scores) are stored in [results/a
 
 *(Component-wise ablations — `full`, `no_gat`, `no_deg_asym`, `no_film`, `no_gru`, `no_kb3` — can be reproduced via `python scripts/run_ablation.py --dataset Edge-IIoTset`.)*
 
+### 4.5 Component-Wise Ablation (`scripts/run_ablation.py`, Seed 42, 50 Epochs)
+
+| Variant | `Edge-IIoTset` F1 / FAR | `NF-UNSW-NB15` F1 / FAR | Key Takeaway |
+|---|---|---|---|
+| **Full `AnchorIDS`** | `52.71% / 10.75%` | `38.41% / 0.15%` | Balanced spatial + FiLM + temporal + prototype baseline |
+| `w/o DegreeScaledGAT` | `52.56% / 11.26%` | `33.56% / 1.32%` | **-4.85% F1 & 8.8× worse FAR** on `NF-UNSW-NB15` |
+| `w/o CompactMFC_FiLM` | `52.44% / 10.68%` | `36.54% / 0.17%` | **-1.87% F1** on `NF-UNSW-NB15` |
+| `w/o deg_asym` | `52.23% / 10.30%` | `38.92% / 0.09%` | `-0.48%` F1 on `Edge-IIoTset` |
+| `w/o Causal GRU` | `53.95% / 10.75%` | `38.43% / 0.11%` | Temporal smoothing trades minor F1 on static splits |
+| `w/o 3-Proto Benign (kb=1)` | `53.65% / 9.20%` | `38.75% / 0.11%` | Single benign proto suffices on simpler splits; `kb=3` helps multi-modal benign |
+
 ### 4.4 Experiment 2: Uncapped Walk-Forward Prequential Benchmark (`--mode continual`, 259 1-Hour Blocks, 14.78M Test Flows)
 
 To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapped`), all 8 flow-level models are evaluated chronologically block-by-block across **259 1-hour blocks** (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`) with zero-leakage per-block Z-score normalization and bounded attack replay (`scripts/walk_forward_eval.py --mode continual --lg_chunk_size 1000`). **Prequential Protocol Note:** Each block's test slice (`b_te`) is evaluated **pre-update** before its delayed labels enter the chronological, deduplicated replay buffer (`replay_by_cls`) for subsequent blocks (`b + 1, ...`). See [DATASET.md](DATASET.md) for full protocol details.
