@@ -16,7 +16,6 @@ import warnings
 from collections import defaultdict
 import numpy as np
 import torch
-from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import f1_score, accuracy_score, roc_auc_score, average_precision_score
 from xgboost import XGBClassifier, XGBRFClassifier
 from lightgbm import LGBMClassifier, early_stopping
@@ -104,22 +103,32 @@ def run_dataset(ds_name: str, seed: int = 42, replay_per_class: int = 8):
         X_te, y_te = concat_edges(b_te, e_mean, e_std)
 
         present_tr = np.unique(y_tr)
-        remap = {int(c): i for i, c in enumerate(present_tr)}
-        inv_remap = np.array([int(c) for c in present_tr], dtype=np.int64)
+        lut = np.full(C, -1, dtype=np.int64)
         C_tr = len(present_tr)
-        y_tr_m = np.array([remap[int(v)] for v in y_tr], dtype=np.int64)
-        va_mask = np.isin(y_va, present_tr)
+        lut[present_tr] = np.arange(C_tr, dtype=np.int64)
+        y_tr_m = lut[y_tr]
+        va_mask = lut[y_va] >= 0
         X_va_m = X_va[va_mask]
-        y_va_m = np.array([remap[int(v)] for v in y_va[va_mask]], dtype=np.int64)
+        y_va_m = lut[y_va[va_mask]]
         sw_tr = make_power_law_weights(y_tr_m, C_tr)
 
         def scatter_probs(probs_m: np.ndarray) -> np.ndarray:
             if C_tr == C:
                 return probs_m
             full = np.zeros((probs_m.shape[0], C), dtype=np.float32)
-            k = min(probs_m.shape[1], len(inv_remap))
-            full[:, inv_remap[:k]] = probs_m[:, :k]
+            k = min(probs_m.shape[1], C_tr)
+            full[:, present_tr[:k]] = probs_m[:, :k]
             return full
+
+        def fast_macro_f1(yt: np.ndarray, yp: np.ndarray) -> float:
+            cm = np.bincount(yt * C + yp, minlength=C * C).reshape(C, C)
+            tp = np.diag(cm).astype(np.float64)
+            fp = cm.sum(axis=0) - tp
+            fn = cm.sum(axis=1) - tp
+            denom = 2 * tp + fp + fn
+            f1s = np.where(denom > 0, 2 * tp / np.maximum(denom, 1.0), 0.0)
+            present_any = (cm.sum(axis=1) + cm.sum(axis=0)) > 0
+            return float(f1s[present_any].mean() * 100.0) if present_any.any() else 0.0
 
         def record_eval(mname: str, probs: np.ndarray):
             pred = probs.argmax(axis=1)
@@ -127,7 +136,7 @@ def run_dataset(ds_name: str, seed: int = 42, replay_per_class: int = 8):
             pooled_true[mname].append(y_te)
             pooled_pred[mname].append(pred)
             pooled_prob[mname].append(atk_prob)
-            block_f1s[mname].append(float(f1_score(y_te, pred, average="macro", zero_division=0) * 100.0))
+            block_f1s[mname].append(fast_macro_f1(y_te, pred))
 
         if C_tr <= 1:
             # Degenerate single-class training block
@@ -176,17 +185,17 @@ def run_dataset(ds_name: str, seed: int = 42, replay_per_class: int = 8):
             record_eval("RandomForest", scatter_probs(rf.predict_proba(X_te)))
             del rf
 
-            # 5. DecisionTree
-            dt = DecisionTreeClassifier(max_depth=16, min_samples_leaf=5, random_state=seed)
-            dt.fit(X_tr, y_tr_m, sample_weight=sw_tr)
+            # 5. DecisionTree (1-tree GPU histogram CART via XGBoost)
+            dt = XGBClassifier(n_estimators=1, max_depth=16, learning_rate=1.0, subsample=1.0, colsample_bytree=1.0, tree_method="hist", device="cuda", random_state=seed)
+            dt.fit(X_tr, y_tr_m, sample_weight=sw_tr, verbose=False)
             record_eval("DecisionTree", scatter_probs(dt.predict_proba(X_te)))
             del dt
 
-            # 6. LogisticRegression (GPU PyTorch)
+            # 6. LogisticRegression (GPU PyTorch, zero redundant empty_cache)
             torch.manual_seed(seed)
-            Xg = torch.from_numpy(X_tr).to(DEVICE)
-            yg = torch.from_numpy(y_tr_m).to(DEVICE)
-            swg = torch.from_numpy(sw_tr.astype(np.float32)).to(DEVICE)
+            Xg = torch.from_numpy(X_tr).to(DEVICE, non_blocking=True)
+            yg = torch.from_numpy(y_tr_m).to(DEVICE, non_blocking=True)
+            swg = torch.from_numpy(sw_tr.astype(np.float32)).to(DEVICE, non_blocking=True)
             lrm = torch.nn.Linear(X_tr.shape[1], C_tr).to(DEVICE)
             opt = torch.optim.AdamW(lrm.parameters(), lr=0.05, weight_decay=1e-4)
             bs = 131072
@@ -197,15 +206,12 @@ def run_dataset(ds_name: str, seed: int = 42, replay_per_class: int = 8):
                     opt.zero_grad(set_to_none=True)
                     lv = torch.nn.functional.cross_entropy(lrm(Xg[ib]), yg[ib], reduction="none")
                     ((lv * swg[ib]).mean()).backward(); opt.step()
-            Xteg = torch.from_numpy(X_te).to(DEVICE)
+            Xteg = torch.from_numpy(X_te).to(DEVICE, non_blocking=True)
             with torch.no_grad():
                 pl = [torch.softmax(lrm(Xteg[i:i+bs]), dim=-1) for i in range(0, Xteg.size(0), bs)]
                 probs = scatter_probs(torch.cat(pl, dim=0).cpu().numpy())
             del Xg, yg, swg, Xteg, lrm
             record_eval("LogisticRegression", probs)
-
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
 
         if (b_idx + 1) % 10 == 0 or (b_idx + 1) == len(blocks):
             print(f"  [{ds_name}] block {b_idx+1:2d}/{len(blocks)} | XGB={block_f1s['XGBoost'][-1]:5.1f}% | LGBM={block_f1s['LightGBM'][-1]:5.1f}% | DT={block_f1s['DecisionTree'][-1]:5.1f}% ({time.perf_counter()-t0_ds:.1f}s)", flush=True)
