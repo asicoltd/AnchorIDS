@@ -127,6 +127,8 @@ Full per-seed JSON logs (including per-class F1 scores) are stored in [results/a
 
 ### 4.5 Component-Wise Ablation (`scripts/run_ablation.py`, Seed 42, 50 Epochs)
 
+![5-Dataset Component-Wise Ablation](assets/chart_ablation_5ds.png)
+
 | Variant | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-ToN-IoT` | `NF-CSE-CIC-IDS2018` | `NF-BoT-IoT` | **5-DS Mean F1 / FAR** |
 |---|---:|---:|---:|---:|---:|---:|
 | **Full `AnchorIDS`** | `52.71% / 10.75%` | `38.41% / 0.15%` | `73.63% / 14.41%` | **`73.64%` / `0.40%`** | `72.05%` / **`29.25%`** | `62.09% / 10.99%` |
@@ -164,6 +166,8 @@ To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapp
 Full per-dataset and per-block uncapped Walk-Forward logs are stored in [results/uncapped_walk_forward_results.json](results/uncapped_walk_forward_results.json).
 
 ### 4.6 Independent 6th External Dataset Validation (`GothamDataset2025`, 2025 IoT Botnet Corpus)
+
+![GothamDataset2025 External Zero-Day Validation](assets/chart_gotham_zeroday.png)
 
 To test out-of-benchmark generalization beyond the 5 NetFlow datasets, we evaluated `AnchorIDS` against `Edge-MLP` and `E-GraphSAGE` on **8 packet-capture CSVs (`13,104,317` packets → `8,891,905` 10s aggregated flows, `17` classes)** from `GothamDataset2025` under strict per-CSV chronological splitting (`60% Train | 60s Purge | 20% Val | 60s Purge | 20% Test`, `30` epochs, Seed `42`). Because the training prefix (`96,520` flows) contains `Merlin` botnet and scan/brute-force campaigns while the held-out test suffix (`7,513,851` flows) consists `99.96%` of **unseen `Mirai` botnet families** (`Mirai GRE/TCP/UDP Flooding`, `Mirai C&C Communication`), all models score `0.04%` on closed-set 17-class accuracy — making **zero-day anomaly detection (`Benign` vs `Unseen Mirai`)** the decisive measure:
 
