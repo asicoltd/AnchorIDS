@@ -114,6 +114,7 @@ def main():
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=1e-5)
 
         best_f1, best_state = -1.0, None
+        no_imp = 0
         for ep in range(1, args.epochs + 1):
             model.train(); hp = None
             for g0, g1 in tr_sl:
@@ -143,6 +144,11 @@ def main():
             vf1 = (2 * pr * rc / (pr + rc + 1e-8)).mean().item()
             if vf1 > best_f1:
                 best_f1 = vf1; best_state = {k: val.cpu().clone() for k, val in model.state_dict().items()}
+                no_imp = 0
+            else:
+                no_imp += 1
+                if no_imp >= 10 and ep >= 15:
+                    break
 
         model.load_state_dict({k: val.to(DEVICE) for k, val in best_state.items()}); model.eval(); hp = None
         ts, ps = [], []
