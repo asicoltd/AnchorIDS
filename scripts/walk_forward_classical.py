@@ -253,13 +253,18 @@ def run_dataset(ds_name: str, seed: int = 42, replay_per_class: int = 8):
 
 
 def main():
-    out_path = os.path.join(ROOT, "results", "walk_forward_classical_results.json")
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seed", type=int, default=42)
+    args = ap.parse_args()
+    suffix = "" if args.seed == 42 else f"_seed{args.seed}"
+    out_path = os.path.join(ROOT, "results", f"walk_forward_classical_results{suffix}.json")
     all_res = json.load(open(out_path)) if os.path.exists(out_path) else {}
     for ds_name in DATASET_DIRS.keys():
         if ds_name in all_res:
             print(f"[SKIP] {ds_name} already in {out_path}")
             continue
-        all_res[ds_name] = run_dataset(ds_name, seed=42, replay_per_class=8)
+        all_res[ds_name] = run_dataset(ds_name, seed=args.seed, replay_per_class=8)
         atomic_save(all_res, out_path)
     print(f"\nSaved Protocol 2 Classical Walk-Forward results -> {out_path}")
 
