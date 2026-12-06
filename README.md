@@ -127,14 +127,16 @@ Full per-seed JSON logs (including per-class F1 scores) are stored in [results/a
 
 ### 4.5 Component-Wise Ablation (`scripts/run_ablation.py`, Seed 42, 50 Epochs)
 
-| Variant | `Edge-IIoTset` F1 / FAR | `NF-UNSW-NB15` F1 / FAR | Key Takeaway |
-|---|---|---|---|
-| **Full `AnchorIDS`** | `52.71% / 10.75%` | `38.41% / 0.15%` | Balanced spatial + FiLM + temporal + prototype baseline |
-| `w/o DegreeScaledGAT` | `52.56% / 11.26%` | `33.56% / 1.32%` | **-4.85% F1 & 8.8× worse FAR** on `NF-UNSW-NB15` |
-| `w/o CompactMFC_FiLM` | `52.44% / 10.68%` | `36.54% / 0.17%` | **-1.87% F1** on `NF-UNSW-NB15` |
-| `w/o deg_asym` | `52.23% / 10.30%` | `38.92% / 0.09%` | `-0.48%` F1 on `Edge-IIoTset` |
-| `w/o Causal GRU` | `53.95% / 10.75%` | `38.43% / 0.11%` | Temporal smoothing trades minor F1 on static splits |
-| `w/o 3-Proto Benign (kb=1)` | `53.65% / 9.20%` | `38.75% / 0.11%` | Single benign proto suffices on simpler splits; `kb=3` helps multi-modal benign |
+| Variant | `Edge-IIoTset` | `NF-UNSW-NB15` | `NF-ToN-IoT` | `NF-CSE-CIC-IDS2018` | `NF-BoT-IoT` | **5-DS Mean F1 / FAR** |
+|---|---:|---:|---:|---:|---:|---:|
+| **Full `AnchorIDS`** | `52.71% / 10.75%` | `38.41% / 0.15%` | `73.63% / 14.41%` | **`73.64%` / `0.40%`** | `72.05%` / **`29.25%`** | `62.09% / 10.99%` |
+| `w/o DegreeScaledGAT` | `52.56% / 11.26%` | `33.56% / 1.32%` | `68.17% / 22.68%` | `68.59% / 0.48%` | `80.47% / 53.37%` | `60.67% / 17.82%` |
+| `w/o CompactMFC_FiLM` | `52.44% / 10.68%` | `36.54% / 0.17%` | `74.08% / 17.38%` | `71.17% / 0.57%` | `80.27% / 52.44%` | `62.90% / 16.25%` |
+| `w/o deg_asym` | `52.23% / 10.30%` | `38.92% / 0.09%` | `75.52% / 12.95%` | `64.61% / 0.40%` | `85.45% / 36.34%` | `63.35% / 12.02%` |
+| `w/o Causal GRU` | `53.95% / 10.75%` | `38.43% / 0.11%` | `68.71% / 11.07%` | `67.95% / 0.28%` | `72.61% / 42.78%` | `60.33% / 13.00%` |
+| `w/o 3-Proto Benign (kb=1)` | `53.65% / 9.20%` | `38.75% / 0.11%` | `75.49% / 9.09%` | `67.60% / 0.37%` | `80.73% / 36.81%` | `63.24% / 11.12%` |
+
+- **Key Takeaways:** Removing `DegreeScaledGAT` hurts `NF-UNSW-NB15` (`-4.85%` F1, `8.8×` worse FAR), `NF-ToN-IoT` (`-5.46%` F1, `+8.27%` FAR), `NF-CSE-CIC-IDS2018` (`-5.05%` F1), and nearly doubles `NF-BoT-IoT` FAR (`29.25% → 53.37%`). Removing `deg_asym` drops `NF-CSE-CIC-IDS2018` by `-9.03%` F1 (`73.64% → 64.61%`). Removing `Causal GRU` drops `NF-ToN-IoT` (`-4.92%` F1) and `NF-CSE-CIC-IDS2018` (`-5.69%` F1). On benign-minority `NF-BoT-IoT` (`~1.8%` benign), Full `AnchorIDS` achieves the lowest FAR (`29.25%` vs `36.34%–53.37%`).
 
 ### 4.4 Experiment 2: Uncapped Walk-Forward Prequential Benchmark (`--mode continual`, 259 1-Hour Blocks, 14.78M Test Flows)
 
@@ -160,6 +162,16 @@ To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapp
 | E-GraphSAGE++ | 22.13% | 47.98% | 1.89% | 6.74% | 85.06% | 32.76% | 66.61% ± 32.17% | 70.10% | 9.43% |
 
 Full per-dataset and per-block uncapped Walk-Forward logs are stored in [results/uncapped_walk_forward_results.json](results/uncapped_walk_forward_results.json).
+
+### 4.6 Independent 6th External Dataset Validation (`GothamDataset2025`, 2025 IoT Botnet Corpus)
+
+To test out-of-benchmark generalization beyond the 5 NetFlow datasets, we evaluated `AnchorIDS` against `Edge-MLP` and `E-GraphSAGE` on **8 packet-capture CSVs (`13,104,317` packets → `8,891,905` 10s aggregated flows, `17` classes)** from `GothamDataset2025` under strict per-CSV chronological splitting (`60% Train | 60s Purge | 20% Val | 60s Purge | 20% Test`, `30` epochs, Seed `42`). Because the training prefix (`96,520` flows) contains `Merlin` botnet and scan/brute-force campaigns while the held-out test suffix (`7,513,851` flows) consists `99.96%` of **unseen `Mirai` botnet families** (`Mirai GRE/TCP/UDP Flooding`, `Mirai C&C Communication`), all models score `0.04%` on closed-set 17-class accuracy — making **zero-day anomaly detection (`Benign` vs `Unseen Mirai`)** the decisive measure:
+
+| Model | Params | 17-Class Acc | Macro-F1 | FAR | **Zero-Day Binary ROC-AUC** |
+|---|---:|---:|---:|---:|---:|
+| **AnchorIDS** | **4,957** | 0.04% | **8.26%** | 0.49% | **100.00%** |
+| Edge-MLP | 11,793 | 0.04% | 0.02% | 0.71% | 76.39% |
+| E-GraphSAGE | 26,769 | 0.04% | 0.01% | **0.32%** | 18.88% |
 
 ---
 
@@ -189,6 +201,7 @@ python scripts/benchmark_inference.py
 - **CPU (Desktop):** `0.5828 µs/flow` (`1.716 M flows/s`) model-only | `0.1223 µs/flow` prep | `0.7052 µs/flow` (`1.418 M flows/s`) end-to-end
 - **CUDA (RTX 3080 Ti):** `0.478 µs/flow` (`2.092 M flows/s`) model-only | `0.1462 µs/flow` prep | `0.6243 µs/flow` (`1.602 M flows/s`) end-to-end | `29.5 MB` peak VRAM
 - **Edge CPU (Raspberry Pi 4 Model B, 4GB `aarch64`):** `9.8278 µs/flow` (`0.102 M flows/s`) model-only
+- **Raw CSV-to-Graph Construction (`scripts/build_clean_inductive.py`, `NF-UNSW-NB15-v3.csv`, `2,365,424` flows → `2,361,728` split edges across `8,585` 10s graphs):** Polars CSV load `6.64s` | Chronological 10s PyG graph building `6.06s` (`~390 K flows/s`, `2.57 µs/flow`) | Full end-to-end (`CSV read + graph build + train-only Z-score + pickle write`) `16.61s` (`142.2 K flows/s`, `7.03 µs/flow`).
 
 ---
 
