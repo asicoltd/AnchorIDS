@@ -46,6 +46,8 @@ Unlike opaque multi-layer GNNs that require post-hoc approximations, every stage
 | **Temporal** | Snapshot Attention (`temp_attn`) & `residual_gate` ($\alpha$) | Quantifies how much historical `GRUCell` (`d_h=6`) context contributed versus the current 10s window. |
 | **Decision** | `HingeMultiProtoBenignHead` Cosine Similarity | Geometric distances (`zn @ pn.t() / tau`) from each flow to $K_b=3$ Benign sub-prototypes versus each attack-class prototype. |
 
+*(Run `python scripts/eval_xai_faithfulness.py --dataset Edge-IIoTset` to measure prototype margins — `+0.2490` on Benign, `+0.6075` on Attack — and top-$k$ feature deletion sensitivity.)*
+
 ---
 
 ## 3. Datasets & Evaluation Protocol
@@ -109,6 +111,10 @@ All models are trained under the identical Continuous Power-Law Focal Loss ($\ga
 | **5-Dataset Mean** | **73.09%** | **96.90%** | **8.01%** | **99.39%** | **99.28%** | **97.37%** | **97.87%** |
 
 Full per-seed JSON logs (including per-class F1 scores) are stored in [results/anchorids_3seed_results.json](results/anchorids_3seed_results.json) and [results/baselines_3seed_results.json](results/baselines_3seed_results.json).
+
+**3-Seed Stability (`Mean ± Std`) & Statistical Significance (`N = 15` paired `(dataset, seed)` runs):**
+- **Per-Dataset Macro-F1 (`Mean ± Std`):** `Edge-IIoTset`: `74.74 ± 2.12%` | `NF-UNSW-NB15`: `44.53 ± 0.47%` | `NF-BoT-IoT`: `83.79 ± 2.99%` | `NF-CSE-CIC-IDS2018`: `78.78 ± 1.45%` | `NF-ToN-IoT`: `83.63 ± 2.23%`
+- **Paired Macro-F1 Significance (Wilcoxon signed-rank):** `AnchorIDS` outperforms all 8 baselines with `p ≤ 0.0026` (`p = 0.0026` vs. `Edge-MLP`; `p = 0.0004` vs. `E-GraphSAGE++`; `p = 0.0001` vs. the remaining 6 baselines) and achieves significantly lower FAR than 6/8 baselines (`p ≤ 0.0076`).
 
 **Per-Class F1 Highlights (3-Seed Mean, Best vs. Worst Classes):**
 - `Edge-IIoTset`: Best `DDoS_ICMP (100.0%)`, `DDoS_TCP (100.0%)` | Worst `Uploading (11.8%)`, `DDoS_HTTP (33.4%)`
