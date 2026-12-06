@@ -194,23 +194,7 @@ To verify that `AnchorIDS` is not only beating GNN baselines, we benchmarked **7
 | LogisticRegression | **0.9 KB** | 37.04% | 23.78% | 53.85% | 63.17% | 58.15% | 47.20% | 19.67% | 83.58% (`100.0%` FAR) |
 | IsolationForest *(Benign-only)* | 16.3 MB | — | — | — | — | — | — | 11.38% | 98.90% (`13.92%` FAR) |
 
-*\*Note: `RandomForest` achieves `5.11%` mean FAR partly due to low recall on minority `NF-BoT-IoT` (`77.56%` Acc vs. `AnchorIDS` `97.61%` Acc). Full metrics, model sizes, and per-flow latencies are in [results/classical_baselines_results.json](results/classical_baselines_results.json).*
-
-#### Unsupervised Binary Anomaly Detection (`IsolationForest`, Benign-Only Training)
-
-![AnchorIDS vs. IsolationForest Binary Anomaly Detection](assets/chart_isolation_forest_binary.png)
-
-Because `IsolationForest` is unsupervised and binary-only (`Benign` vs. `Anomaly`), per-dataset multi-class `Macro-F1` is not defined (`—` above). Its exact per-dataset binary detection performance (trained on `Benign` flows only) vs. `AnchorIDS` is:
-
-| Dataset | `IsolationForest` ROC-AUC | `IsolationForest` PR-AUC | `IsolationForest` FAR | `IsolationForest` Size | `AnchorIDS` ROC-AUC / FAR |
-|---|---:|---:|---:|---:|---:|
-| `Edge-IIoTset` | 99.78% | 99.94% | 11.97% | 6,374.6 KB | **99.99%** / **2.12%** |
-| `NF-UNSW-NB15` | 99.57% | 92.51% | 9.84% | 16,303.6 KB | **100.00%** / **0.07%** |
-| `NF-BoT-IoT` | 94.58% | 99.92% | **17.49%** | 8,897.8 KB | **99.05%** / 28.92% |
-| `NF-ToN-IoT` | 89.04% | 81.07% | 10.28% | 10,409.5 KB | **98.91%** / **8.86%** |
-| `NF-CSE-CIC-IDS2018` | 91.90% | 62.97% | 7.31% | 13,522.3 KB | **99.02%** / **0.10%** |
-| **5-Dataset Mean** | **94.97%** | **87.28%** | **11.38%** | — | **99.39%** / **8.01%** |
-| `GothamDataset2025` *(Unseen Mirai)* | 98.90% | 100.00% | 13.92% | 3,681.1 KB | **100.00%** / **0.49%** |
+*\*Note: `RandomForest` achieves `5.11%` mean FAR partly due to low recall on minority `NF-BoT-IoT` (`77.56%` Acc vs. `AnchorIDS` `97.61%` Acc). `IsolationForest` is unsupervised and binary-only (`Benign` vs. `Anomaly`), averaging `94.97%` Binary ROC-AUC (`87.28%` PR-AUC, `11.38%` FAR) across the 5 datasets (`98.90%` ROC-AUC on `GothamDataset2025`). Full metrics, model sizes, and per-flow latencies are in [results/classical_baselines_results.json](results/classical_baselines_results.json).*
 
 ---
 
