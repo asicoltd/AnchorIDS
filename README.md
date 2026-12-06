@@ -196,6 +196,22 @@ To verify that `AnchorIDS` is not only beating GNN baselines, we benchmarked **7
 
 *\*Note: `RandomForest` achieves `5.11%` mean FAR partly due to low recall on minority `NF-BoT-IoT` (`77.56%` Acc vs. `AnchorIDS` `97.61%` Acc). `IsolationForest` is unsupervised and binary-only (`Benign` vs. `Anomaly`), averaging `94.97%` Binary ROC-AUC (`87.28%` PR-AUC, `11.38%` FAR) across the 5 datasets (`98.90%` ROC-AUC on `GothamDataset2025`). Full metrics, model sizes, and per-flow latencies are in [results/classical_baselines_results.json](results/classical_baselines_results.json).*
 
+#### Protocol 2 (Uncapped Walk-Forward, 259 1-Hour Blocks) — Classical ML Baselines (`scripts/walk_forward_classical.py`)
+
+![Protocol 2 Walk-Forward: AnchorIDS vs. Classical ML Baselines](assets/chart_wf_classical_comparison.png)
+
+| Model | `Edge-IIoT` | `UNSW-NB15` | `BoT-IoT` | `CIC-IDS18` | `ToN-IoT` | **5-DS Pooled F1** | **Per-Block Mean F1** | **Acc** | **FAR** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **AnchorIDS** *(18.8 KB, continual)* | **52.53%** | 47.85% | 78.99% | 72.70% | 87.36% | 67.89% | **69.99%** | 93.71% | 14.41% |
+| XGBoost *(retrained/block)* | 46.44% | **54.04%** | 83.53% | 73.89% | 93.68% | **70.32%** | 60.57% | **95.18%** | 10.24% |
+| CatBoost *(retrained/block)* | 39.75% | 51.36% | **87.60%** | **75.48%** | **93.88%** | 69.61% | 58.61% | 95.06% | **5.55%** |
+| DecisionTree *(retrained/block)* | 40.98% | 51.19% | 82.85% | 66.23% | 92.30% | 66.71% | 52.04% | 94.71% | 5.92% |
+| LightGBM *(retrained/block)* | 47.14% | 47.78% | 81.35% | 54.19% | 92.13% | 64.52% | 54.83% | 94.56% | 12.44% |
+| RandomForest *(retrained/block)* | 38.34% | 45.82% | 71.10% | 60.84% | 86.77% | 60.57% | 48.68% | 90.96% | 6.20% |
+| LogisticRegression *(retrained/block)* | 44.18% | 21.44% | 80.55% | 51.87% | 77.78% | 55.16% | 38.94% | 91.45% | 16.92% |
+
+- **Key Takeaway:** Even when every classical tree baseline is **retrained from scratch on every 1-hour block** (`259` full tree fits), `AnchorIDS` (`18.8 KB` continual model) still leads all 6 classical models in **Per-Block Mean Macro-F1 (`69.99%` vs. `60.57%` `XGBoost`, `+9.42%`)** and on `Edge-IIoTset` (`52.53%` vs. `47.14%`). Full logs: [results/walk_forward_classical_results.json](results/walk_forward_classical_results.json).
+
 ---
 
 ## 5. Quickstart & Reproducibility
