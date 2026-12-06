@@ -177,6 +177,25 @@ To test out-of-benchmark generalization beyond the 5 NetFlow datasets, we evalua
 | Edge-MLP | 11,793 | 0.04% | 0.02% | 0.71% | 76.39% |
 | E-GraphSAGE | 26,769 | 0.04% | 0.01% | **0.32%** | 18.88% |
 
+### 4.7 Classical (Non-Graph) ML Baselines (`scripts/eval_classical_baselines.py`, Seed 42)
+
+![AnchorIDS vs. Classical Non-Graph ML Baselines](assets/chart_classical_comparison.png)
+
+To verify that `AnchorIDS` is not only beating GNN baselines, we benchmarked **7 classical non-graph ML models** (`XGBoost`, `LightGBM`, `CatBoost`, `RandomForest`, `DecisionTree`, `LogisticRegression`, and unsupervised `IsolationForest`) on the exact same `15-D` chronological splits with power-law class weighting (`α = 0.35`, clipped `[0.25, 12.0]`):
+
+| Model | Max Size | `Edge-IIoT` | `UNSW-NB15` | `BoT-IoT` | `CIC-IDS18` | `ToN-IoT` | **5-DS Mean F1** | **5-DS Mean FAR** | `Gotham25` Bin-AUC |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **AnchorIDS** | **18.8 KB** | 74.74% | 44.53% | **83.79%** | **78.78%** | **83.63%** | **73.09%** | **8.01%** | **100.00%** (`0.49%` FAR) |
+| XGBoost (GPU) | 6.7 MB | 78.52% | **59.63%** | 69.70% | 65.58% | 80.82% | 70.85% | 13.92% | 98.99% (`0.00%` FAR) |
+| DecisionTree | 1.5 MB | 72.89% | 54.84% | 67.27% | 69.86% | 79.09% | 68.79% | 14.00% | 89.54% (`0.10%` FAR) |
+| CatBoost (GPU) | 359.6 MB | 78.50% | 50.33% | 66.41% | 69.21% | 78.80% | 68.65% | 14.10% | 98.81% (`0.00%` FAR) |
+| LightGBM | 3.1 MB | **78.64%** | 50.48% | 62.03% | 66.67% | 76.29% | 66.82% | 13.87% | 99.38% (`0.19%` FAR) |
+| RandomForest (GPU) | 129.1 MB | 78.63% | 48.64% | 63.82% | 66.45% | 68.71% | 65.25% | 5.11%* | 99.68% (`0.68%` FAR) |
+| LogisticRegression | **0.9 KB** | 37.04% | 23.78% | 53.85% | 63.17% | 58.15% | 47.20% | 19.67% | 83.58% (`100.0%` FAR) |
+| IsolationForest *(Benign-only)* | 16.3 MB | — | — | — | — | — | — | 11.38% | 98.90% (`13.92%` FAR) |
+
+*\*Note: `RandomForest` achieves `5.11%` mean FAR partly due to low recall on minority `NF-BoT-IoT` (`77.56%` Acc vs. `AnchorIDS` `97.61%` Acc). Full metrics, model sizes, and per-flow latencies are in [results/classical_baselines_results.json](results/classical_baselines_results.json).*
+
 ---
 
 ## 5. Quickstart & Reproducibility
