@@ -196,21 +196,21 @@ To verify that `AnchorIDS` is not only beating GNN baselines, we benchmarked **7
 
 *\*Note: `RandomForest` achieves `5.10%` mean FAR partly due to low recall on minority `NF-BoT-IoT` (`~77.5%` Acc vs. `AnchorIDS` `97.61%` Acc). `IsolationForest` is unsupervised and binary-only (`Benign` vs. `Anomaly`), averaging `95.08 ± 0.15%` Binary ROC-AUC (`10.58 ± 0.58%` FAR) across the 5 datasets (`98.85 ± 0.07%` ROC-AUC on `GothamDataset2025`). Full per-seed metrics, model sizes, and per-flow latencies are in [results/classical_baselines_results.json](results/classical_baselines_results.json), [results/classical_baselines_results_seed1024.json](results/classical_baselines_results_seed1024.json), and [results/classical_baselines_results_seed2025.json](results/classical_baselines_results_seed2025.json).*
 
-#### Protocol 2 (Uncapped Walk-Forward, 259 1-Hour Blocks) — Classical ML Baselines (`scripts/walk_forward_classical.py`)
+#### Protocol 2 (Uncapped Walk-Forward, 259 1-Hour Blocks) — Classical ML Baselines (`scripts/walk_forward_classical.py`, 3 Seeds: `42, 1024, 2025`)
 
 ![Protocol 2 Walk-Forward: AnchorIDS vs. Classical ML Baselines](assets/chart_wf_classical_comparison.png)
 
 | Model | `Edge-IIoT` | `UNSW-NB15` | `BoT-IoT` | `CIC-IDS18` | `ToN-IoT` | **5-DS Pooled F1** | **Per-Block Mean F1** | **Acc** | **FAR** |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **AnchorIDS** *(18.8 KB, continual)* | **52.53%** | 47.85% | 78.99% | 72.70% | 87.36% | 67.89% | **69.99%** | 93.71% | 14.41% |
-| XGBoost *(retrained/block)* | 46.44% | **54.04%** | 83.53% | 73.89% | 93.68% | **70.32%** | 60.57% | **95.18%** | 10.24% |
-| CatBoost *(retrained/block)* | 39.75% | 51.36% | **87.60%** | **75.48%** | **93.88%** | 69.61% | 58.61% | 95.06% | **5.55%** |
-| DecisionTree *(retrained/block)* | 40.98% | 51.19% | 82.85% | 66.23% | 92.30% | 66.71% | 52.04% | 94.71% | 5.92% |
-| LightGBM *(retrained/block)* | 47.14% | 47.78% | 81.35% | 54.19% | 92.13% | 64.52% | 54.83% | 94.56% | 12.44% |
-| RandomForest *(retrained/block)* | 38.34% | 45.82% | 71.10% | 60.84% | 86.77% | 60.57% | 48.68% | 90.96% | 6.20% |
-| LogisticRegression *(retrained/block)* | 44.18% | 21.44% | 80.55% | 51.87% | 77.78% | 55.16% | 38.94% | 91.45% | 16.92% |
+| XGBoost *(retrained/block)* | 46.44% | **54.04%** | 83.53% | 73.89% | 93.68% | **`70.32 ± 0.00%`** | `60.57 ± 0.00%` | **`95.18 ± 0.00%`** | `10.24 ± 0.00%` |
+| CatBoost *(retrained/block)* | 40.88% | 50.26% | **85.18%** | **75.67%** | **93.73%** | `69.15 ± 0.77%` | `58.07 ± 0.38%` | `94.95 ± 0.23%` | `7.78 ± 2.21%` |
+| DecisionTree *(retrained/block)* | 41.86% | 47.84% | 82.54% | 62.59% | 89.02% | `64.77 ± 1.37%` | `49.78 ± 1.59%` | `94.09 ± 0.44%` | **`6.11 ± 0.13%`** |
+| LightGBM *(retrained/block)* | 47.46% | 43.32% | 77.63% | 52.82% | 91.99% | `62.64 ± 1.33%` | `52.81 ± 1.43%` | `93.91 ± 0.46%` | `12.84 ± 0.29%` |
+| RandomForest *(retrained/block)* | 38.45% | 45.84% | 71.29% | 60.87% | 86.71% | `60.63 ± 0.04%` | `48.46 ± 0.17%` | `90.99 ± 0.02%` | `6.21 ± 0.01%` |
+| LogisticRegression *(retrained/block)* | 44.27% | 20.58% | 81.04% | 51.89% | 77.50% | `55.05 ± 0.15%` | `38.85 ± 0.19%` | `91.11 ± 0.24%` | `17.40 ± 0.35%` |
 
-- **Key Takeaway:** Even when every classical tree baseline is **retrained from scratch on every 1-hour block** (`259` full tree fits), `AnchorIDS` (`18.8 KB` continual model) still leads all 6 classical models in **Per-Block Mean Macro-F1 (`69.99%` vs. `60.57%` `XGBoost`, `+9.42%`)** and on `Edge-IIoTset` (`52.53%` vs. `47.14%`). Full logs: [results/walk_forward_classical_results.json](results/walk_forward_classical_results.json).
+- **Key Takeaway:** Even when every classical tree baseline is **retrained from scratch on every 1-hour block** (`259` full fits × `3` seeds), `AnchorIDS` (`18.8 KB` continual model) still leads all 6 classical models in **Per-Block Mean Macro-F1 (`69.99%` vs. `60.57%` `XGBoost`, `+9.42%`)** and on `Edge-IIoTset` (`52.53%` vs. `47.46%`). Full logs: [results/walk_forward_classical_results.json](results/walk_forward_classical_results.json), [results/walk_forward_classical_results_seed1024.json](results/walk_forward_classical_results_seed1024.json), and [results/walk_forward_classical_results_seed2025.json](results/walk_forward_classical_results_seed2025.json).
 
 ---
 
