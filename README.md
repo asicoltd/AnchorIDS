@@ -169,7 +169,7 @@ Full per-dataset and per-block uncapped Walk-Forward logs are stored in [results
 
 ![GothamDataset2025 External Zero-Day Validation](assets/chart_gotham_zeroday.png)
 
-To test out-of-benchmark generalization beyond the 5 NetFlow datasets, we evaluated `AnchorIDS` against `Edge-MLP` and `E-GraphSAGE` on **8 packet-capture CSVs (`13,104,317` packets → `8,891,905` 10s aggregated flows, `17` classes)** from `GothamDataset2025` under strict per-CSV chronological splitting (`60% Train | 60s Purge | 20% Val | 60s Purge | 20% Test`, `30` epochs, Seed `42`). Because the training prefix (`96,520` flows) contains `Merlin` botnet and scan/brute-force campaigns while the held-out test suffix (`7,513,851` flows) consists `99.96%` of **unseen `Mirai` botnet families** (`Mirai GRE/TCP/UDP Flooding`, `Mirai C&C Communication`), all models score `0.04%` on closed-set 17-class accuracy — making **zero-day anomaly detection (`Benign` vs `Unseen Mirai`)** the decisive measure:
+Evaluated on 8 packet-capture CSVs (`8.89M` 10s flows, `17` classes; `96.5K` train / `1.09M` val / `7.51M` test; `0.041%` test benign). Because `train` contains `Merlin` and scan traffic (`0` Mirai) while `test` is `99.96%` **unseen `Mirai` flooding**, all models score `0.04%` on closed-set 17-class accuracy — making **zero-day anomaly detection (`Benign` vs. `Unseen Mirai`)** the decisive metric (full split counts, label mapping, and hyperparameters in [DATASET.md](DATASET.md#gothamdataset2025-external-zero-day-corpus-scriptsbuild_gotham_samplepy-scriptseval_gotham_2025py) and [scripts/eval_gotham_2025.py](scripts/eval_gotham_2025.py)):
 
 | Model | Params | 17-Class Acc | Macro-F1 | FAR | **Zero-Day Binary ROC-AUC** |
 |---|---:|---:|---:|---:|---:|
