@@ -2,7 +2,7 @@
 
 ← [Back to README](../README.md) · [Dataset & Split Details](../DATASET.md)
 
-To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapped`), all 8 flow-level neural models are evaluated chronologically block-by-block across **259 1-hour blocks** (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`) with zero-leakage per-block Z-score normalization and bounded attack replay ([scripts/walk_forward_eval.py](../scripts/walk_forward_eval.py) `--mode continual --lg_chunk_size 1000`). Each block's test slice (`b_te`) is evaluated **pre-update** before its delayed labels enter `replay_by_cls` for subsequent blocks.
+To evaluate streaming deployment without the 25K-edge burst cap (`E_max = uncapped`), all 8 flow-level neural models are evaluated chronologically block-by-block across **259 1-hour blocks** (`29m Train | 1m Purge | 14m Val | 1m Purge | 15m Test`, built by [scripts/build_uncapped_graphs.py](../scripts/build_uncapped_graphs.py)) with causal per-block Z-score normalization and bounded attack replay ([scripts/walk_forward_eval.py](../scripts/walk_forward_eval.py) `--mode continual --lg_chunk_size 1000`). Within block $b$, `b_va` and `b_te` are excluded from `(\mu_b, \sigma_b)` and `replay_by_cls`, and `b_te` is evaluated **pre-update**; after block $b$ finishes, `b_tr + b_va + b_te` are appended to both `past_all_graphs` and `replay_by_cls` for subsequent blocks $b+1 \ldots N$.
 
 ![Uncapped Walk-Forward Mean Pooled Macro-F1](../assets/chart_wf_pooled_macro_f1.png)
 

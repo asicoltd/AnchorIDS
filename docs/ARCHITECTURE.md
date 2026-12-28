@@ -45,4 +45,4 @@ Unlike opaque multi-layer GNNs that require post-hoc approximations, every stage
 | **Temporal** | Snapshot Attention (`temp_attn`) & `residual_gate` ($\alpha$) | Quantifies how much historical `GRUCell` (`d_h=6`) context contributed versus the current 10s window. |
 | **Decision** | `HingeMultiProtoBenignHead` Cosine Similarity | Geometric distances (`zn @ pn.t() / tau`) from each flow to $K_b=3$ Benign sub-prototypes versus each attack-class prototype. |
 
-Run [scripts/eval_xai_faithfulness.py](../scripts/eval_xai_faithfulness.py) (`python scripts/eval_xai_faithfulness.py --dataset Edge-IIoTset`) to measure prototype margins (`+0.2490` on Benign, `+0.6075` on Attack) and top-$k$ feature deletion sensitivity.
+Run [scripts/eval_xai_faithfulness.py](../scripts/eval_xai_faithfulness.py) (`python scripts/eval_xai_faithfulness.py --dataset Edge-IIoTset`) to measure prototype margins (`+0.2490` on Benign, `+0.6075` on Attack) and top-$k$ feature deletion sensitivity (top-3 attributed drop `0.2872` / flip `26.48%` vs. random-3 drop `0.2831` / flip `27.28%`).
