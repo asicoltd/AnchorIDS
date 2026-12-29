@@ -1,0 +1,22 @@
+{
+  "dataset": "NF-CSE-CIC-IDS2018",
+  "class_names": [
+    "Benign",
+    "Bot",
+    "Brute_Force_-Web",
+    "Brute_Force_-XSS",
+    "DDOS_attack-HOIC",
+    "DDOS_attack-LOIC-UDP",
+    "DDoS_attacks-LOIC-HTTP",
+    "DoS_attacks-GoldenEye",
+    "DoS_attacks-Hulk",
+    "DoS_attacks-SlowHTTPTest",
+    "DoS_attacks-Slowloris",
+    "FTP-BruteForce",
+    "Infilteration",
+    "SQL_Injection",
+    "SSH-Bruteforce"
+  ],
+  "num_classes": 15,
+  "benign_idx": 0
+}

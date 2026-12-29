@@ -42,10 +42,7 @@ def main():
         model = AnchorIDS(num_classes=src_C, benign_idx=src_ben, bidir_gat=src_bidir).to(DEVICE)
         ckpt = torch.load(ckpt_path, map_location=DEVICE, weights_only=True)
         sd = ckpt["model_state_dict"] if "model_state_dict" in ckpt else ckpt
-        for k in list(sd.keys()):
-            if k.startswith("temporal_adapter.gru.") and not k.endswith("_l0"):
-                sd[k + "_l0"] = sd.pop(k)
-        model.load_state_dict(sd)
+        model.load_state_dict(sd, strict=True)
         model.eval()
 
         for tgt_ds in DATASETS:

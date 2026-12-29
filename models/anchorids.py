@@ -21,15 +21,30 @@ from torch_geometric.utils import scatter, softmax
 from torch_geometric.nn import MessagePassing
 
 
-def precompute_edge_descriptors(raw_edge_attr: torch.Tensor):
+def precompute_edge_descriptors(
+    raw_edge_attr: torch.Tensor,
+    f89_mode: str = "ttl",
+    assume_normalized: bool = None,
+):
     """
     Precompute NetFlow multi-scale flow characteristics (MFC) from raw edge features.
-    
+
     Transforms 15 raw NetFlow fields into:
-      1. static_desc (15-dim tensor): rate, duration, packet boundary, TTL, window, and flag features
+      1. static_desc (15-dim tensor): rate, duration, packet boundary, TTL/port, window, and flag features
       2. proto_idx (long tensor): protocol categorical index (0-7)
       3. norm_edge (15-dim tensor): log1p-clamped normalized edge features
+
+    Args:
+      f89_mode: Normalization for raw indices 8 and 9 when unnormalized:
+        - "ttl" (default): (clamp(f, 0) / 255.0).clamp(max=1.0). Matches 0ac0198,
+          284c58b, and the 73.09% run (MC-STGAT-IDS-V14/models/anchorids.py).
+        - "port": (log1p(clamp(f, 0)) / 11.1).clamp(max=1.0) for raw 0..65535 ports.
+      assume_normalized: Optional override for the [0, 1] passthrough guard.
+        When None, preserves the historical check (f.numel() > 0 and f.max() <= 1.0).
+        Pass False for small raw-TTL batches where max TTL could be <= 1.
     """
+    if f89_mode not in ("ttl", "port"):
+        raise ValueError(f"Unsupported f89_mode={f89_mode!r}; expected 'ttl' or 'port'.")
     in_pkts = torch.clamp(raw_edge_attr[:, 0], min=0.0)
     out_pkts = torch.clamp(raw_edge_attr[:, 1], min=0.0)
     in_bytes = torch.clamp(raw_edge_attr[:, 2], min=0.0)
@@ -63,11 +78,17 @@ def precompute_edge_descriptors(raw_edge_attr: torch.Tensor):
     dur_features = torch.stack([tau, torch.log1p(tau)], dim=-1)
     pkt_bound_features = torch.stack([torch.log1p(min_ip_len), torch.log1p(max_ip_len)], dim=-1)
     
-    # Feature 8 & 9: Pre-normalized [0, 1] ports or raw 0..65535 ports
+    # Feature 8 & 9: Pre-normalized [0, 1] passthrough, raw TTL (/255), or explicit raw ports (log1p/11.1)
     f8 = torch.clamp(raw_edge_attr[:, 8], min=0.0)
     f9 = torch.clamp(raw_edge_attr[:, 9], min=0.0)
-    feat_8_norm = f8 if (f8.numel() > 0 and f8.max() <= 1.0) else (torch.log1p(f8) / 11.1).clamp(max=1.0)
-    feat_9_norm = f9 if (f9.numel() > 0 and f9.max() <= 1.0) else (torch.log1p(f9) / 11.1).clamp(max=1.0)
+    f8_is_norm = (f8.numel() == 0 or bool(f8.max() <= 1.0)) if assume_normalized is None else assume_normalized
+    f9_is_norm = (f9.numel() == 0 or bool(f9.max() <= 1.0)) if assume_normalized is None else assume_normalized
+    if f89_mode == "port":
+        feat_8_norm = f8 if f8_is_norm else (torch.log1p(f8) / 11.1).clamp(max=1.0)
+        feat_9_norm = f9 if f9_is_norm else (torch.log1p(f9) / 11.1).clamp(max=1.0)
+    else:
+        feat_8_norm = f8 if f8_is_norm else (f8 / 255.0).clamp(max=1.0)
+        feat_9_norm = f9 if f9_is_norm else (f9 / 255.0).clamp(max=1.0)
     ttl_or_port_features = torch.stack([feat_8_norm, feat_9_norm], dim=-1)
 
     win_features = torch.stack([torch.log1p(win_in) / 10.0, torch.log1p(win_out) / 10.0], dim=-1)
@@ -288,34 +309,41 @@ class CompactMFC_FiLM(nn.Module):
 
 
 class MeanMaxTemporalAdapter(nn.Module):
-    """Macro-snapshot causal GRU temporal adapter taking [g_mean, g_attn] (2*d -> d_h -> d)."""
+    """Macro-snapshot causal GRU temporal adapter taking [g_mean, g_attn] (2*d -> d_h -> d).
+
+    Uses batched nn.GRUCell matching commit 284c58bf6c0d, MC-STGAT-IDS-V15/models/anchorids_v15.py,
+    and all 20 saved checkpoints (weight_ih, weight_hh, bias_ih, bias_hh keys).
+    """
 
     def __init__(self, d: int = 22, d_h: int = 6):
         super().__init__()
         self.d = d
         self.d_h = d_h
-        self.gru = nn.GRU(2 * d, d_h, num_layers=1, batch_first=False)
+        self.gru = nn.GRUCell(2 * d, d_h)
         self.proj = nn.Linear(d_h, d)
         self.residual_gate = nn.Parameter(torch.tensor(-2.0))
 
     def forward(self, graph_z: torch.Tensor, h_prev: torch.Tensor = None):
-        if h_prev is not None and h_prev.numel() > 0:
-            hx = h_prev[-1:].unsqueeze(0).float().contiguous()  # (1, 1, d_h)
-        else:
-            hx = torch.zeros(1, 1, self.d_h, device=graph_z.device, dtype=torch.float32)
-
-        with torch.amp.autocast(graph_z.device.type, enabled=False):
-            out, h_n = self.gru(graph_z.float().unsqueeze(1), hx)
-            z_temporal = self.proj(out.squeeze(1))
+        num_g = graph_z.size(0)
+        if h_prev is None or h_prev.size(0) != num_g:
+            if h_prev is not None and h_prev.numel() > 0:
+                h_prev = h_prev.mean(dim=0, keepdim=True).expand(num_g, self.d_h).contiguous()
+            else:
+                h_prev = torch.zeros(num_g, self.d_h, device=graph_z.device, dtype=graph_z.dtype)
+        if h_prev.device != graph_z.device or h_prev.dtype != graph_z.dtype:
+            h_prev = h_prev.to(device=graph_z.device, dtype=graph_z.dtype)
+        h_next = self.gru(graph_z, h_prev)
+        z_temporal = self.proj(h_next)
         alpha = torch.sigmoid(self.residual_gate)
-        return z_temporal.to(graph_z.dtype), alpha, h_n.squeeze(0)
+        return z_temporal, alpha, h_next
 
 
 class HingeMultiProtoBenignHead(nn.Module):
     """Hyperspherical cosine classifier with K_b Benign sub-prototypes and soft cosine hinge."""
 
     def __init__(self, hidden_dim: int = 22, num_classes: int = 10, benign_idx: int = 0,
-                 kb: int = 3, init_tau: float = 0.10, hinge_cos: float = 0.35):
+                 kb: int = 3, init_tau: float = 0.10, hinge_cos: float = 0.35,
+                 benign_bias: float = 0.0):
         super().__init__()
         if not (0 <= benign_idx < num_classes):
             raise ValueError(f"Invalid benign_idx={benign_idx} for num_classes={num_classes}")
@@ -323,6 +351,7 @@ class HingeMultiProtoBenignHead(nn.Module):
         self.benign_idx = benign_idx
         self.kb = kb
         self.hinge_cos = hinge_cos
+        self.benign_bias = float(benign_bias)
         total_protos = num_classes - 1 + kb
         self.prototypes = nn.Parameter(torch.randn(total_protos, hidden_dim) * 0.05)
         self.log_tau = nn.Parameter(torch.tensor(math.log(init_tau)))
@@ -352,6 +381,12 @@ class HingeMultiProtoBenignHead(nn.Module):
             ortho_reg = hinge.sum() / (self.kb * (self.kb - 1))
         else:
             ortho_reg = torch.zeros((), device=z.device, dtype=torch.float32)
+
+        # Opt-in eval-time benign logit shift (default 0.0; only 0ac0198 checkpoints store non-zero values).
+        # Note: under autocast('cuda', bfloat16), zn @ pn.t() returns bfloat16 (ULP ~0.03125 at logit ~5.3),
+        # so applying benign_bias here matches 0ac0198 exactly (e.g., NF-BoT-IoT s1024 FAR 7.92% vs 11.74% fp32).
+        if not self.training and self.benign_bias != 0.0:
+            logits[:, self.benign_idx] = logits[:, self.benign_idx] + self.benign_bias
         return logits, ortho_reg
 
 
@@ -372,8 +407,8 @@ class AnchorIDS(nn.Module):
     def __init__(self, in_dim: int = 8, edge_dim: int = 15, hidden_dim: int = 22,
                  head_dim: int = 12, film_hidden_dim: int = 8, proto_dim: int = 4,
                  d_h: int = 6, num_classes: int = 10, benign_idx: int = 0,
-                 kb: int = 3, init_tau: float = 0.10, ortho_w: float = 0.005,
-                 gate_w: float = 0.02, bidir_gat: bool = True,
+                 kb: int = 3, init_tau: float = 0.10, benign_bias: float = 0.0,
+                 ortho_w: float = 0.005, gate_w: float = 0.02, bidir_gat: bool = True,
                  avg_degree: float = 5.0, dropout: float = 0.05):
         super().__init__()
         if head_dim >= hidden_dim:
@@ -399,7 +434,7 @@ class AnchorIDS(nn.Module):
         self.temporal_adapter = MeanMaxTemporalAdapter(d=hidden_dim, d_h=d_h)
         self.classifier = HingeMultiProtoBenignHead(
             hidden_dim=hidden_dim, num_classes=num_classes, benign_idx=benign_idx,
-            kb=kb, init_tau=init_tau,
+            kb=kb, init_tau=init_tau, benign_bias=benign_bias,
         )
 
     def total_params(self) -> int:

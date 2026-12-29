@@ -154,7 +154,7 @@ def build_edge_capped_slices(edge_ptr, max_graphs=64, max_edges=28000):
     return slices
 
 
-def load_and_pack_dataset(ds_name: str, config: dict = None, datasets_dir: str = None):
+def load_and_pack_dataset(ds_name: str, config: dict = None, datasets_dir: str = None, strict_labels: bool = True):
     """
     Loads raw 10-minute inductive temporal graphs and packs them directly into GPU VRAM.
     Precomputes MFC static descriptors and protocol categories once to achieve line-rate speed.
@@ -214,14 +214,29 @@ def load_and_pack_dataset(ds_name: str, config: dict = None, datasets_dir: str =
                 eas.append(g.edge_attr)
                 e_gids.append(torch.full((nedges,), g_idx, dtype=torch.long))
                 
-                if hasattr(g, 'edge_attack_names'):
+                if hasattr(g, 'edge_attack_names') and g.edge_attack_names is not None:
                     names = g.edge_attack_names
-                    targets = [class_to_idx.get(name, benign_idx) for name in names]
+                    unknown = sorted({str(n) for n in names if n not in class_to_idx})
+                    if unknown:
+                        if strict_labels:
+                            raise ValueError(f"[{ds_name}/{sp}] Graph {g_idx} contains unknown label(s) not in class_names.json: {unknown}")
+                        targets = [class_to_idx.get(name, -1) for name in names]
+                    else:
+                        targets = [class_to_idx[name] for name in names]
                     ts.append(torch.tensor(targets, dtype=torch.long))
                 elif hasattr(g, 'edge_y') and g.edge_y is not None:
-                    ts.append(g.edge_y.view(-1).long())
+                    ey = g.edge_y.view(-1).long()
+                    bad_mask = (ey < 0) | (ey >= num_classes)
+                    if bad_mask.any():
+                        if strict_labels:
+                            bad = sorted(set(ey[bad_mask].tolist()))
+                            raise ValueError(f"[{ds_name}/{sp}] Graph {g_idx} contains out-of-range edge_y id(s) for C={num_classes}: {bad}")
+                        ey = ey.masked_fill(bad_mask, -1)
+                    ts.append(ey)
                 else:
-                    ts.append(torch.full((nedges,), benign_idx, dtype=torch.long))
+                    if strict_labels:
+                        raise ValueError(f"[{ds_name}/{sp}] Graph {g_idx} has {nedges} edges but is missing both edge_attack_names and edge_y.")
+                    ts.append(torch.full((nedges,), -1, dtype=torch.long))
             
             n_off += nnodes
             e_off += nedges

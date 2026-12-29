@@ -112,7 +112,7 @@ def run_unit_tests():
     print(f"[TEST 5] Batched forward_flow: logits={b_logits.shape}, z_final={b_z_final.shape}, h_next={b_h_next.shape}")
     assert b_logits.shape == (total_edges, 10), f"Expected ({total_edges}, 10), got {b_logits.shape}"
     assert b_z_final.shape == (total_edges, 22), f"Expected ({total_edges}, 22), got {b_z_final.shape}"
-    assert b_h_next.shape == (1, 6), f"Expected (1, 6), got {b_h_next.shape}"
+    assert b_h_next.shape == (num_graphs, 6), f"Expected ({num_graphs}, 6), got {b_h_next.shape}"
     assert model_10.last_ortho_reg is not None and model_10.last_ortho_reg.item() >= 0.0
 
     # 5. Backward pass gradient check
@@ -123,38 +123,48 @@ def run_unit_tests():
     assert all(not math.isnan(g) and not math.isinf(g) for g in grad_norms), "NaN/Inf in gradients!"
     print(f"[TEST 6] Backward pass successful: computed {len(grad_norms)} parameter gradients (max grad={max(grad_norms):.4f})")
 
-    # 6. Raw port normalization check (ports > 255 must remain distinct)
+    # 6. Feature 8 & 9 normalization checks (default TTL /255, explicit raw port log1p/11.1, assume_normalized=False)
+    raw_ttl_ea = torch.zeros(3, 15)
+    raw_ttl_ea[:, 4] = 1.0
+    raw_ttl_ea[:, 8] = torch.tensor([64.0, 128.0, 255.0])
+    raw_ttl_ea[:, 9] = torch.tensor([0.0, 64.0, 255.0])
+    sd_ttl, _, _ = precompute_edge_descriptors(raw_ttl_ea)
+    assert torch.allclose(sd_ttl[:, 9], torch.tensor([64.0/255.0, 128.0/255.0, 1.0]), atol=1e-6), "Default TTL /255 mismatch!"
+    tiny_ttl = torch.zeros(1, 15); tiny_ttl[:, 4] = 1.0; tiny_ttl[:, 8] = 1.0
+    sd_tiny, _, _ = precompute_edge_descriptors(tiny_ttl, f89_mode="ttl", assume_normalized=False)
+    assert abs(sd_tiny[0, 9].item() - (1.0 / 255.0)) < 1e-6, "assume_normalized=False failed on TTL=1!"
     raw_ports_ea = torch.zeros(3, 15)
     raw_ports_ea[:, 4] = 1.0
     raw_ports_ea[:, 8] = torch.tensor([443.0, 8080.0, 65535.0])
     raw_ports_ea[:, 9] = torch.tensor([80.0, 3306.0, 50000.0])
-    sd_ports, _, _ = precompute_edge_descriptors(raw_ports_ea)
+    sd_ports, _, _ = precompute_edge_descriptors(raw_ports_ea, f89_mode="port")
     assert sd_ports[0, 9] < sd_ports[1, 9] < sd_ports[2, 9] <= 1.0, "Raw src_ports > 255 collapsed!"
     assert sd_ports[0, 10] < sd_ports[1, 10] < sd_ports[2, 10] <= 1.0, "Raw dst_ports > 255 collapsed!"
-    print(f"[TEST 7] Raw port normalization verified (src_port 443/8080/65535 -> {sd_ports[:, 9].tolist()})")
+    print(f"[TEST 7] f8/f9 normalization verified: default TTL /255, assume_normalized=False, and explicit port log1p/11.1 ({[round(x,4) for x in sd_ports[:, 9].tolist()]})")
 
-    # 7. Batch-size invariance check (batch of 4 vs 1+3 vs 1+1+1+1)
+    # 7. Check batched GRUCell checkpoint compatibility (strict=True) & carry-over when batch size changes
     model_10.eval()
     with torch.no_grad():
-        logits_b4, _, _, _, _ = model_10.forward_flow(
+        _, _, _, _, h1 = model_10.forward_flow(
             bx, b_edge_index, norm_ea,
             batch_nodes=b_node_batch, edge_batch=b_edge_batch,
             static_desc=static_desc, proto_idx=proto_idx, num_g=num_graphs
         )
-        seq_logits = []
-        hp = None
-        for g_i in range(num_graphs):
-            n0, n1 = g_i * nodes_per_g, (g_i + 1) * nodes_per_g
-            e0, e1 = g_i * edges_per_g, (g_i + 1) * edges_per_g
-            lg, _, _, _, hp = model_10.forward_flow(
-                bx[n0:n1], b_edge_index[:, e0:e1] - n0, norm_ea[e0:e1],
-                static_desc=static_desc[e0:e1], proto_idx=proto_idx[e0:e1], h_prev=hp, num_g=1
-            )
-            seq_logits.append(lg)
-        logits_b1 = torch.cat(seq_logits, dim=0)
-        max_diff = (logits_b4 - logits_b1).abs().max().item()
-        assert max_diff < 1e-5, f"Batch-size variance too high: max_diff={max_diff}"
-    print(f"[TEST 8] Batch-size invariance verified (batch=4 vs 1+1+1+1 max |diff| = {max_diff:.2e})")
+        # Next batch with different num_g (1 vs 4) must resize h_prev cleanly via mean-expand
+        lg2, _, _, _, h2 = model_10.forward_flow(
+            bx[:nodes_per_g], b_edge_index[:, :edges_per_g], norm_ea[:edges_per_g],
+            static_desc=static_desc[:edges_per_g], proto_idx=proto_idx[:edges_per_g],
+            h_prev=h1, num_g=1
+        )
+        assert h2.shape == (1, 6) and torch.isfinite(lg2).all(), "Batched GRUCell state carry-over failed!"
+        assert isinstance(model_10.temporal_adapter.gru, torch.nn.GRUCell), "Expected nn.GRUCell!"
+        gru_keys = {k for k in model_10.state_dict().keys() if k.startswith("temporal_adapter.gru.")}
+        expected_gru_keys = {
+            "temporal_adapter.gru.weight_ih", "temporal_adapter.gru.weight_hh",
+            "temporal_adapter.gru.bias_ih", "temporal_adapter.gru.bias_hh",
+        }
+        assert gru_keys == expected_gru_keys, f"Unexpected GRU keys: {gru_keys}"
+    print("[TEST 8] Batched nn.GRUCell keys & variable-batch state carry-over verified (strict=True compatible)")
 
     print("\n" + "=" * 80)
     print(" ALL 8 ANCHORIDS UNIT TESTS PASSED WITH 100% SUCCESS!")

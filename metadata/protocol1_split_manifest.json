@@ -1,0 +1,684 @@
+{
+  "manifest_version": "1.0",
+  "protocol": "Protocol 1 (capped chronological 60/20/20, 10s snapshots)",
+  "hf_archive": "https://huggingface.co/datasets/asicoltd/AnchorIDS-NetFlow-Graphs",
+  "datasets": {
+    "Edge-IIoTset": {
+      "archived_dir": "EdgeIIoTset_v13_10m",
+      "source_archive": "Edge-IIoTset (Ferrag et al., IEEE Access 2022) \u2014 DNN-EdgeIIoT-dataset.csv (IEEE DataPort / Kaggle)",
+      "raw_csv_info": {
+        "expected_filename": "DNN-EdgeIIoT-dataset.csv",
+        "present_locally_at_orig_path": false,
+        "size_bytes": null,
+        "sha256_prefix16": null
+      },
+      "num_classes": 13,
+      "benign_idx": 0,
+      "class_names": [
+        "Benign",
+        "Backdoor",
+        "DDoS_HTTP",
+        "DDoS_ICMP",
+        "DDoS_TCP",
+        "Fingerprinting",
+        "Password",
+        "Port_Scanning",
+        "Ransomware",
+        "SQL_injection",
+        "Uploading",
+        "Vulnerability_scanner",
+        "XSS"
+      ],
+      "edge_cols": [
+        "in_pkts",
+        "out_pkts",
+        "in_bytes",
+        "out_bytes",
+        "dur",
+        "min_ip_pkt_len",
+        "max_ip_pkt_len",
+        "pkt_size_mean",
+        "min_ttl",
+        "max_ttl",
+        "tcp_win_in",
+        "tcp_win_out",
+        "client_tcp_flags",
+        "server_tcp_flags",
+        "proto"
+      ],
+      "node_cols": [
+        "in_degree",
+        "out_degree",
+        "in_flow_cnt",
+        "out_flow_cnt",
+        "in_pkts",
+        "out_pkts",
+        "flow_concentration",
+        "mean_ttl"
+      ],
+      "graph_object_attrs": [
+        "edge_attack_names",
+        "edge_attr",
+        "edge_index",
+        "window_start_unix",
+        "x"
+      ],
+      "norm_stats_split_meta": null,
+      "splits": {
+        "train": {
+          "file": "train_graphs.pkl",
+          "hf_path": "Protocol1/EdgeIIoTset_v13_10m/train_graphs.pkl",
+          "size_bytes": 6156269,
+          "sha256": "094af1cc005a8cf1cc419d06c2cbd9aaf15f4cc10294bec22bf2f99048975cee",
+          "sha256_prefix16": "094af1cc005a8cf1",
+          "num_snapshots": 3248,
+          "num_flows": 27014,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Backdoor": 759,
+            "Benign": 6503,
+            "DDoS_HTTP": 41,
+            "DDoS_ICMP": 7347,
+            "DDoS_TCP": 9172,
+            "Fingerprinting": 194,
+            "Password": 1296,
+            "Port_Scanning": 456,
+            "Ransomware": 810,
+            "SQL_injection": 70,
+            "Uploading": 61,
+            "Vulnerability_scanner": 148,
+            "XSS": 157
+          }
+        },
+        "val": {
+          "file": "val_graphs.pkl",
+          "hf_path": "Protocol1/EdgeIIoTset_v13_10m/val_graphs.pkl",
+          "size_bytes": 1192276,
+          "sha256": "28b873e9119e3581017c3d713c6e2ea82edb8500b60ab9eecc2e2ecb5ae8eee9",
+          "sha256_prefix16": "28b873e9119e3581",
+          "num_snapshots": 636,
+          "num_flows": 5182,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Backdoor": 133,
+            "Benign": 1280,
+            "DDoS_HTTP": 8,
+            "DDoS_ICMP": 1022,
+            "DDoS_TCP": 2106,
+            "Fingerprinting": 40,
+            "Password": 271,
+            "Port_Scanning": 94,
+            "Ransomware": 168,
+            "SQL_injection": 16,
+            "Vulnerability_scanner": 14,
+            "XSS": 30
+          }
+        },
+        "test": {
+          "file": "test_graphs.pkl",
+          "hf_path": "Protocol1/EdgeIIoTset_v13_10m/test_graphs.pkl",
+          "size_bytes": 1655812,
+          "sha256": "22aa6947d53fe33162b4b2738940d66b386d40901e6a073779fee35968505d3e",
+          "sha256_prefix16": "22aa6947d53fe331",
+          "num_snapshots": 794,
+          "num_flows": 7879,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Backdoor": 174,
+            "Benign": 1554,
+            "DDoS_HTTP": 11,
+            "DDoS_ICMP": 2728,
+            "DDoS_TCP": 2639,
+            "Fingerprinting": 24,
+            "Password": 339,
+            "Port_Scanning": 108,
+            "Ransomware": 216,
+            "SQL_injection": 13,
+            "Uploading": 12,
+            "Vulnerability_scanner": 27,
+            "XSS": 34
+          }
+        }
+      }
+    },
+    "NF-UNSW-NB15": {
+      "archived_dir": "NFUNSW_NB15_clean_10s",
+      "source_archive": "NF-UNSW-NB15-v3 (Sarhan et al., UQ NIDS Datasets) \u2014 https://staff.itee.uq.edu.au/marius/NIDS_datasets/",
+      "raw_csv_info": {
+        "expected_filename": "NF-UNSW-NB15-v3.csv",
+        "present_locally_at_orig_path": true,
+        "size_bytes": 577360958,
+        "sha256_prefix16": "4ebb97bd74412d56"
+      },
+      "num_classes": 10,
+      "benign_idx": 0,
+      "class_names": [
+        "Benign",
+        "Analysis",
+        "Backdoor",
+        "DoS",
+        "Exploits",
+        "Fuzzers",
+        "Generic",
+        "Reconnaissance",
+        "Shellcode",
+        "Worms"
+      ],
+      "edge_cols": [
+        "in_pkts",
+        "out_pkts",
+        "in_bytes",
+        "out_bytes",
+        "dur",
+        "min_ip_pkt_len",
+        "max_ip_pkt_len",
+        "pkt_size_mean",
+        "src_port",
+        "dst_port",
+        "tcp_win_in",
+        "tcp_win_out",
+        "client_tcp_flags",
+        "server_tcp_flags",
+        "proto"
+      ],
+      "node_cols": [
+        "in_degree",
+        "out_degree",
+        "in_flow_cnt",
+        "out_flow_cnt",
+        "in_pkts",
+        "out_pkts",
+        "flow_concentration",
+        "mean_ttl"
+      ],
+      "graph_object_attrs": [
+        "edge_attack_names",
+        "edge_attr",
+        "edge_index",
+        "window_start_unix",
+        "x"
+      ],
+      "norm_stats_split_meta": {
+        "split_mode": "active",
+        "total_graphs": 8597,
+        "t_min": 1421927370.0,
+        "t_max": 1424262560.0,
+        "t_span_sec": 2335190.0,
+        "t_tr_end": 1424227620.0,
+        "t_va_start": 1424227680.0,
+        "t_va_end": 1424245080.0,
+        "t_te_start": 1424245140.0,
+        "purge_sec": 60.0,
+        "train_count": 5158,
+        "purge1_count": 6,
+        "val_count": 1713,
+        "purge2_count": 6,
+        "test_count": 1714
+      },
+      "splits": {
+        "train": {
+          "file": "train_graphs.pkl",
+          "hf_path": "Protocol1/NFUNSW_NB15_clean_10s/train_graphs.pkl",
+          "size_bytes": 124063046,
+          "sha256": "b32b79f2bec62e7633ed21451995b6a4200aa990cb8e9731f416a971cff845a0",
+          "sha256_prefix16": "b32b79f2bec62e76",
+          "num_snapshots": 5158,
+          "num_flows": 1358276,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Analysis": 514,
+            "Backdoor": 3170,
+            "Benign": 1320310,
+            "DoS": 1486,
+            "Exploits": 11320,
+            "Fuzzers": 10458,
+            "Generic": 5337,
+            "Reconnaissance": 4809,
+            "Shellcode": 827,
+            "Worms": 45
+          }
+        },
+        "val": {
+          "file": "val_graphs.pkl",
+          "hf_path": "Protocol1/NFUNSW_NB15_clean_10s/val_graphs.pkl",
+          "size_bytes": 45380668,
+          "sha256": "aa87fb3e49c5309c8ae40dc350c356dfc4126125381fcf90e71d2f6de85e2fd2",
+          "sha256_prefix16": "aa87fb3e49c5309c",
+          "num_snapshots": 1713,
+          "num_flows": 494163,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Analysis": 268,
+            "Backdoor": 182,
+            "Benign": 449323,
+            "DoS": 2424,
+            "Exploits": 16086,
+            "Fuzzers": 12295,
+            "Generic": 6709,
+            "Reconnaissance": 5915,
+            "Shellcode": 901,
+            "Worms": 60
+          }
+        },
+        "test": {
+          "file": "test_graphs.pkl",
+          "hf_path": "Protocol1/NFUNSW_NB15_clean_10s/test_graphs.pkl",
+          "size_bytes": 46672676,
+          "sha256": "0714860c033c5366ec86075c6ab1cd7bf903d1113da265a60fbd05ec5ff9e750",
+          "sha256_prefix16": "0714860c033c5366",
+          "num_snapshots": 1714,
+          "num_flows": 509289,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Analysis": 444,
+            "Backdoor": 1305,
+            "Benign": 464795,
+            "DoS": 2054,
+            "Exploits": 15192,
+            "Fuzzers": 10902,
+            "Generic": 7573,
+            "Reconnaissance": 6320,
+            "Shellcode": 652,
+            "Worms": 52
+          }
+        }
+      }
+    },
+    "NF-BoT-IoT": {
+      "archived_dir": "NFBoTIoT_v13_10m",
+      "source_archive": "NF-BoT-IoT-v3 (Sarhan et al., UQ NIDS Datasets) \u2014 https://staff.itee.uq.edu.au/marius/NIDS_datasets/",
+      "raw_csv_info": {
+        "expected_filename": "NF-BoT-IoT-v3.csv",
+        "present_locally_at_orig_path": true,
+        "size_bytes": 3817527532,
+        "sha256_prefix16": null
+      },
+      "num_classes": 5,
+      "benign_idx": 0,
+      "class_names": [
+        "Benign",
+        "DDoS",
+        "DoS",
+        "Reconnaissance",
+        "Theft"
+      ],
+      "edge_cols": [
+        "in_pkts",
+        "out_pkts",
+        "in_bytes",
+        "out_bytes",
+        "dur",
+        "min_ip_pkt_len",
+        "max_ip_pkt_len",
+        "pkt_size_mean",
+        "min_ttl",
+        "max_ttl",
+        "tcp_win_in",
+        "tcp_win_out",
+        "client_tcp_flags",
+        "server_tcp_flags",
+        "proto"
+      ],
+      "node_cols": [
+        "in_degree",
+        "out_degree",
+        "in_flow_cnt",
+        "out_flow_cnt",
+        "in_pkts",
+        "out_pkts",
+        "flow_concentration",
+        "mean_ttl"
+      ],
+      "graph_object_attrs": [
+        "edge_attack_names",
+        "edge_attr",
+        "edge_index",
+        "window_start_unix",
+        "x"
+      ],
+      "norm_stats_split_meta": null,
+      "splits": {
+        "train": {
+          "file": "train_graphs.pkl",
+          "hf_path": "Protocol1/NFBoTIoT_v13_10m/train_graphs.pkl",
+          "size_bytes": 336589701,
+          "sha256": "7325997c1b839c1e3f6c8cddf89d8786830219e1b22fabb97f4b2e8f41edb5d3",
+          "sha256_prefix16": "7325997c1b839c1e",
+          "num_snapshots": 5160,
+          "num_flows": 3932862,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Benign": 34180,
+            "DDoS": 1557409,
+            "DoS": 1731639,
+            "Reconnaissance": 608542,
+            "Theft": 1092
+          }
+        },
+        "val": {
+          "file": "val_graphs.pkl",
+          "hf_path": "Protocol1/NFBoTIoT_v13_10m/val_graphs.pkl",
+          "size_bytes": 58851574,
+          "sha256": "d0d3e4b870f5d397414c2f26c579bab88417141a0703fef8ab6a02c85b18e4a3",
+          "sha256_prefix16": "d0d3e4b870f5d397",
+          "num_snapshots": 1013,
+          "num_flows": 687647,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Benign": 8291,
+            "DDoS": 286491,
+            "DoS": 299077,
+            "Reconnaissance": 93629,
+            "Theft": 159
+          }
+        },
+        "test": {
+          "file": "test_graphs.pkl",
+          "hf_path": "Protocol1/NFBoTIoT_v13_10m/test_graphs.pkl",
+          "size_bytes": 71742279,
+          "sha256": "14dafbe234273191ec397d5e060cd88af0746e0a510828439afe350595e41343",
+          "sha256_prefix16": "14dafbe234273191",
+          "num_snapshots": 1288,
+          "num_flows": 836784,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Benign": 7326,
+            "DDoS": 302794,
+            "DoS": 401703,
+            "Reconnaissance": 124710,
+            "Theft": 251
+          }
+        }
+      }
+    },
+    "NF-ToN-IoT": {
+      "archived_dir": "NFToNIoT_v13_10m",
+      "source_archive": "NF-ToN-IoT-v3 (Sarhan et al., UQ NIDS Datasets) \u2014 https://staff.itee.uq.edu.au/marius/NIDS_datasets/",
+      "raw_csv_info": {
+        "expected_filename": "NF-ToN-IoT-v3.csv",
+        "present_locally_at_orig_path": true,
+        "size_bytes": 5302886266,
+        "sha256_prefix16": null
+      },
+      "num_classes": 10,
+      "benign_idx": 1,
+      "class_names": [
+        "Backdoor",
+        "Benign",
+        "ddos",
+        "dos",
+        "injection",
+        "mitm",
+        "password",
+        "ransomware",
+        "scanning",
+        "xss"
+      ],
+      "edge_cols": [
+        "in_pkts",
+        "out_pkts",
+        "in_bytes",
+        "out_bytes",
+        "dur",
+        "min_ip_pkt_len",
+        "max_ip_pkt_len",
+        "pkt_size_mean",
+        "min_ttl",
+        "max_ttl",
+        "tcp_win_in",
+        "tcp_win_out",
+        "client_tcp_flags",
+        "server_tcp_flags",
+        "proto"
+      ],
+      "node_cols": [
+        "in_degree",
+        "out_degree",
+        "in_flow_cnt",
+        "out_flow_cnt",
+        "in_pkts",
+        "out_pkts",
+        "flow_concentration",
+        "mean_ttl"
+      ],
+      "graph_object_attrs": [
+        "edge_attack_names",
+        "edge_attr",
+        "edge_index",
+        "window_start_unix",
+        "x"
+      ],
+      "norm_stats_split_meta": null,
+      "splits": {
+        "train": {
+          "file": "train_graphs.pkl",
+          "hf_path": "Protocol1/NFToNIoT_v13_10m/train_graphs.pkl",
+          "size_bytes": 1433956571,
+          "sha256": "8a15e2346ae27a98104d2487b21baccb86eeae62964aeaa0e482591f0688880b",
+          "sha256_prefix16": "8a15e2346ae27a98",
+          "num_snapshots": 22841,
+          "num_flows": 16572309,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Backdoor": 138680,
+            "Benign": 9406327,
+            "ddos": 2832473,
+            "dos": 139448,
+            "injection": 254122,
+            "mitm": 3336,
+            "password": 1091783,
+            "ransomware": 2747,
+            "scanning": 773344,
+            "xss": 1930049
+          }
+        },
+        "val": {
+          "file": "val_graphs.pkl",
+          "hf_path": "Protocol1/NFToNIoT_v13_10m/val_graphs.pkl",
+          "size_bytes": 277537768,
+          "sha256": "a3c0358224c12b83a3305a36a8a62a4ec66dab06e636ac43ef7c0a78df917557",
+          "sha256_prefix16": "a3c0358224c12b83",
+          "num_snapshots": 4474,
+          "num_flows": 3209269,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Backdoor": 27496,
+            "Benign": 1815110,
+            "ddos": 582314,
+            "dos": 26919,
+            "injection": 60166,
+            "mitm": 836,
+            "password": 213285,
+            "ransomware": 467,
+            "scanning": 99623,
+            "xss": 383053
+          }
+        },
+        "test": {
+          "file": "test_graphs.pkl",
+          "hf_path": "Protocol1/NFToNIoT_v13_10m/test_graphs.pkl",
+          "size_bytes": 332503544,
+          "sha256": "a73e20c38b3e9110115eb9b24c6a5feb5452857f75ee0cc294d83022811c9fed",
+          "sha256_prefix16": "a73e20c38b3e9110",
+          "num_snapshots": 5583,
+          "num_flows": 3841810,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Backdoor": 33870,
+            "Benign": 2198841,
+            "ddos": 657599,
+            "dos": 33927,
+            "injection": 61595,
+            "mitm": 482,
+            "password": 266590,
+            "ransomware": 672,
+            "scanning": 114351,
+            "xss": 473883
+          }
+        }
+      }
+    },
+    "NF-CSE-CIC-IDS2018": {
+      "archived_dir": "NFCSE_CICIDS2018_v13_10m",
+      "source_archive": "NF-CSE-CIC-IDS2018-v3 (Sarhan et al., UQ NIDS Datasets) \u2014 https://staff.itee.uq.edu.au/marius/NIDS_datasets/",
+      "raw_csv_info": {
+        "expected_filename": "NF-CICIDS2018-v3.csv",
+        "present_locally_at_orig_path": true,
+        "size_bytes": 4222783755,
+        "sha256_prefix16": null
+      },
+      "num_classes": 15,
+      "benign_idx": 0,
+      "class_names": [
+        "Benign",
+        "Bot",
+        "Brute_Force_-Web",
+        "Brute_Force_-XSS",
+        "DDOS_attack-HOIC",
+        "DDOS_attack-LOIC-UDP",
+        "DDoS_attacks-LOIC-HTTP",
+        "DoS_attacks-GoldenEye",
+        "DoS_attacks-Hulk",
+        "DoS_attacks-SlowHTTPTest",
+        "DoS_attacks-Slowloris",
+        "FTP-BruteForce",
+        "Infilteration",
+        "SQL_Injection",
+        "SSH-Bruteforce"
+      ],
+      "edge_cols": [
+        "in_pkts",
+        "out_pkts",
+        "in_bytes",
+        "out_bytes",
+        "dur",
+        "min_ip_pkt_len",
+        "max_ip_pkt_len",
+        "pkt_size_mean",
+        "min_ttl",
+        "max_ttl",
+        "tcp_win_in",
+        "tcp_win_out",
+        "client_tcp_flags",
+        "server_tcp_flags",
+        "proto"
+      ],
+      "node_cols": [
+        "in_degree",
+        "out_degree",
+        "in_flow_cnt",
+        "out_flow_cnt",
+        "in_pkts",
+        "out_pkts",
+        "flow_concentration",
+        "mean_ttl"
+      ],
+      "graph_object_attrs": [
+        "edge_attack_names",
+        "edge_attr",
+        "edge_index",
+        "window_start_unix",
+        "x"
+      ],
+      "norm_stats_split_meta": null,
+      "splits": {
+        "train": {
+          "file": "train_graphs.pkl",
+          "hf_path": "Protocol1/NFCSE_CICIDS2018_v13_10m/train_graphs.pkl",
+          "size_bytes": 1338876905,
+          "sha256": "0a3aa9ca9ea59e126b6097a8c97e11200e036d14ff54921cb53d76b67e0a6984",
+          "sha256_prefix16": "0a3aa9ca9ea59e12",
+          "num_snapshots": 25367,
+          "num_flows": 13463784,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Benign": 11668904,
+            "Bot": 142347,
+            "Brute_Force_-Web": 966,
+            "Brute_Force_-XSS": 328,
+            "DDOS_attack-HOIC": 732111,
+            "DDOS_attack-LOIC-UDP": 2118,
+            "DDoS_attacks-LOIC-HTTP": 205538,
+            "DoS_attacks-GoldenEye": 33610,
+            "DoS_attacks-Hulk": 64633,
+            "DoS_attacks-SlowHTTPTest": 74040,
+            "DoS_attacks-Slowloris": 25792,
+            "FTP-BruteForce": 260520,
+            "Infilteration": 123273,
+            "SQL_Injection": 300,
+            "SSH-Bruteforce": 129304
+          }
+        },
+        "val": {
+          "file": "val_graphs.pkl",
+          "hf_path": "Protocol1/NFCSE_CICIDS2018_v13_10m/val_graphs.pkl",
+          "size_bytes": 268878510,
+          "sha256": "f222a884be415afbe1c629204612a72d975b73b57c35cfeec012dc3dcca9dcf1",
+          "sha256_prefix16": "f222a884be415afb",
+          "num_snapshots": 4968,
+          "num_flows": 2714344,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Benign": 2358439,
+            "Bot": 28590,
+            "Brute_Force_-Web": 225,
+            "Brute_Force_-XSS": 61,
+            "DDOS_attack-HOIC": 136238,
+            "DDOS_attack-LOIC-UDP": 576,
+            "DDoS_attacks-LOIC-HTTP": 31617,
+            "DoS_attacks-GoldenEye": 8732,
+            "DoS_attacks-Hulk": 21516,
+            "DoS_attacks-SlowHTTPTest": 13260,
+            "DoS_attacks-Slowloris": 3990,
+            "FTP-BruteForce": 53140,
+            "Infilteration": 32975,
+            "SQL_Injection": 57,
+            "SSH-Bruteforce": 24928
+          }
+        },
+        "test": {
+          "file": "test_graphs.pkl",
+          "hf_path": "Protocol1/NFCSE_CICIDS2018_v13_10m/test_graphs.pkl",
+          "size_bytes": 332678053,
+          "sha256": "c505ef5287b8991350d29aecca5c8533704fd016c1123994fb8d75b56bb29bf9",
+          "sha256_prefix16": "c505ef5287b89913",
+          "num_snapshots": 6257,
+          "num_flows": 3355493,
+          "timestamp_range_unix": null,
+          "unknown_labels_not_in_class_names": {},
+          "class_flow_counts": {
+            "Benign": 2952206,
+            "Bot": 33713,
+            "Brute_Force_-Web": 273,
+            "Brute_Force_-XSS": 83,
+            "DDOS_attack-HOIC": 147501,
+            "DDOS_attack-LOIC-UDP": 730,
+            "DDoS_attacks-LOIC-HTTP": 46779,
+            "DoS_attacks-GoldenEye": 16780,
+            "DoS_attacks-Hulk": 12075,
+            "DoS_attacks-SlowHTTPTest": 16620,
+            "DoS_attacks-Slowloris": 5752,
+            "FTP-BruteForce": 66434,
+            "Infilteration": 25346,
+            "SQL_Injection": 73,
+            "SSH-Bruteforce": 31128
+          }
+        }
+      }
+    }
+  }
+}

@@ -32,7 +32,10 @@ from torch_geometric.data import Data
 if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(line_buffering=True)
 if hasattr(sys.stderr, 'reconfigure'): sys.stderr.reconfigure(line_buffering=True)
 
-BASE_DIR = r"C:\Users\User\Desktop\MC-STGAT-IDS Experiment\MC-STGAT-IDS-V14"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_RAW_DIR = os.environ.get("ANCHORIDS_RAW_DIR", os.path.join(REPO_ROOT, "raw_data"))
+DEFAULT_OUT_DIR = os.environ.get("ANCHORIDS_OUT_DIR", os.path.join(REPO_ROOT, "datasets"))
+CLASS_MAP_DIR = os.path.join(REPO_ROOT, "metadata", "class_mappings")
 
 PURGE_SEC = 60.0    # Strict 60-second purge buffer between Train/Val and Val/Test
 WINDOW_SEC = 10     # 10-second micro-snapshots
@@ -56,35 +59,51 @@ NODE_COLS = [
 DATASET_CONFIGS = {
     'NF-UNSW-NB15': {
         'type': 'netflow',
-        'raw_csv': r"F:\MSC Thesis Main\Datasets\NF-UNSW-NB15-v3\NF-UNSW-NB15-v3.csv",
-        'out_dir': os.path.join(BASE_DIR, 'datasets', 'NFUNSW_NB15_clean_10s', 'graphs'),
-        'class_meta_src': os.path.join(BASE_DIR, 'datasets', 'NFUNSW_NB15_v13_10m', 'graphs', 'class_names.json')
+        'rel_csv': os.path.join('NF-UNSW-NB15-v3', 'NF-UNSW-NB15-v3.csv'),
+        'out_subdir': 'NFUNSW_NB15_clean_10s',
+        'class_meta_src': os.path.join(CLASS_MAP_DIR, 'nf_unsw_nb15.json'),
     },
     'NF-BoT-IoT': {
         'type': 'netflow',
-        'raw_csv': r"F:\MSC Thesis Main\Datasets\NF-BoT-IoT-v3\NF-BoT-IoT-v3.csv",
-        'out_dir': os.path.join(BASE_DIR, 'datasets', 'NFBoTIoT_clean_10s', 'graphs'),
-        'class_meta_src': os.path.join(BASE_DIR, 'datasets', 'NFBoTIoT_v13_10m', 'graphs', 'class_names.json')
+        'rel_csv': os.path.join('NF-BoT-IoT-v3', 'NF-BoT-IoT-v3.csv'),
+        'out_subdir': 'NFBoTIoT_clean_10s',
+        'class_meta_src': os.path.join(CLASS_MAP_DIR, 'nf_bot_iot.json'),
     },
     'NF-ToN-IoT': {
         'type': 'netflow',
-        'raw_csv': r"F:\MSC Thesis Main\Datasets\NF-ToN-IoT-V3\NF-ToN-IoT-v3.csv",
-        'out_dir': os.path.join(BASE_DIR, 'datasets', 'NFToNIoT_clean_10s', 'graphs'),
-        'class_meta_src': os.path.join(BASE_DIR, 'datasets', 'NFToNIoT_v13_10m', 'graphs', 'class_names.json')
+        'rel_csv': os.path.join('NF-ToN-IoT-v3', 'NF-ToN-IoT-v3.csv'),
+        'out_subdir': 'NFToNIoT_clean_10s',
+        'class_meta_src': os.path.join(CLASS_MAP_DIR, 'nf_ton_iot.json'),
     },
     'NF-CSE-CIC-IDS2018': {
         'type': 'netflow',
-        'raw_csv': r"F:\MSC Thesis Main\Datasets\NF-CSE-CIC-IDS2018-v3\NF-CICIDS2018-v3.csv",
-        'out_dir': os.path.join(BASE_DIR, 'datasets', 'NFCSE_CICIDS2018_clean_10s', 'graphs'),
-        'class_meta_src': os.path.join(BASE_DIR, 'datasets', 'NFCSE_CICIDS2018_v13_10m', 'graphs', 'class_names.json')
+        'rel_csv': os.path.join('NF-CSE-CIC-IDS2018-v3', 'NF-CICIDS2018-v3.csv'),
+        'out_subdir': 'NFCSE_CICIDS2018_clean_10s',
+        'class_meta_src': os.path.join(CLASS_MAP_DIR, 'nf_cse_cic_ids2018.json'),
     },
     'Edge-IIoTset': {
         'type': 'edge_iiotset',
-        'raw_csv': r"C:\Users\User\Downloads\Edge-IIoTset\Edge-IIoTset dataset\Selected dataset for ML and DL\DNN-EdgeIIoT-dataset.csv",
-        'out_dir': os.path.join(BASE_DIR, 'datasets', 'EdgeIIoTset_clean_10s', 'graphs'),
-        'class_meta_src': os.path.join(BASE_DIR, 'datasets', 'EdgeIIoTset_v13_10m', 'graphs', 'class_names.json')
-    }
+        'rel_csv': os.path.join('Edge-IIoTset', 'DNN-EdgeIIoT-dataset.csv'),
+        'out_subdir': 'EdgeIIoTset_clean_10s',
+        'class_meta_src': os.path.join(CLASS_MAP_DIR, 'edge_iiotset.json'),
+    },
 }
+
+
+def resolve_dataset_cfg(
+    target: str,
+    raw_dir: str = DEFAULT_RAW_DIR,
+    out_root: str = DEFAULT_OUT_DIR,
+    raw_csv_override: Optional[str] = None,
+    out_dir_override: Optional[str] = None,
+    class_meta_override: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Return a portable per-dataset config dict with resolved filesystem paths."""
+    base = dict(DATASET_CONFIGS[target])
+    base['raw_csv'] = raw_csv_override if raw_csv_override else os.path.join(raw_dir, base['rel_csv'])
+    base['out_dir'] = out_dir_override if out_dir_override else os.path.join(out_root, base['out_subdir'], 'graphs')
+    base['class_meta_src'] = class_meta_override if class_meta_override else base['class_meta_src']
+    return base
 
 
 def strict_chronological_split(
@@ -479,15 +498,27 @@ def process_edge_iiotset(name: str, cfg: Dict[str, Any], train_max_edges: Option
 def main():
     parser = argparse.ArgumentParser(description="AnchorIDS Clean Inductive Graph Generation")
     parser.add_argument('--dataset', type=str, default='NF-UNSW-NB15', choices=['all'] + list(DATASET_CONFIGS.keys()))
+    parser.add_argument('--raw_dir', type=str, default=DEFAULT_RAW_DIR,
+                        help='Base directory containing raw dataset CSV folders (env: ANCHORIDS_RAW_DIR)')
+    parser.add_argument('--raw_csv', type=str, default=None,
+                        help='Explicit CSV path for a single --dataset run')
+    parser.add_argument('--out_dir', type=str, default=None,
+                        help='Output graphs dir (single dataset) or root output dir (--dataset all; env: ANCHORIDS_OUT_DIR)')
+    parser.add_argument('--class_meta', type=str, default=None,
+                        help='Optional override path to class_names.json for a single --dataset run')
     parser.add_argument('--max_edges', type=int, default=MAX_EDGES, help='Train burst sampling cap (0 = uncapped)')
     parser.add_argument('--cap_eval', action='store_true', help='Also apply max_edges cap to Val/Test (default: uncapped)')
     parser.add_argument('--split_mode', type=str, default='active', choices=['active', 'global_calendar'],
                         help="Split protocol: 'active' (active recorded timeline) or 'global_calendar'")
     args = parser.parse_args()
 
+    if args.dataset == 'all' and (args.raw_csv or args.class_meta):
+        parser.error("--raw_csv and --class_meta can only be used with a single --dataset (use --raw_dir / --out_dir for --dataset all).")
+
     train_cap = args.max_edges if args.max_edges > 0 else None
     eval_cap = train_cap if args.cap_eval else None
     targets = list(DATASET_CONFIGS.keys()) if args.dataset == 'all' else [args.dataset]
+    out_root = args.out_dir if (args.dataset == 'all' and args.out_dir) else DEFAULT_OUT_DIR
 
     print(f"\n================================================================================")
     print(f" AnchorIDS Clean Inductive Graph Generation (Split-First)")
@@ -496,7 +527,19 @@ def main():
     print(f"================================================================================\n")
 
     for target in targets:
-        cfg = DATASET_CONFIGS[target]
+        cfg = resolve_dataset_cfg(
+            target,
+            raw_dir=args.raw_dir,
+            out_root=out_root,
+            raw_csv_override=(args.raw_csv if args.dataset != 'all' else None),
+            out_dir_override=(args.out_dir if args.dataset != 'all' else None),
+            class_meta_override=(args.class_meta if args.dataset != 'all' else None),
+        )
+        if not os.path.isfile(cfg['raw_csv']):
+            raise FileNotFoundError(
+                f"[{target}] Raw CSV not found: {cfg['raw_csv']}. "
+                f"Pass --raw_csv <path> (single dataset) or --raw_dir <dir> / set ANCHORIDS_RAW_DIR."
+            )
         if cfg['type'] == 'edge_iiotset':
             process_edge_iiotset(target, cfg, train_max_edges=train_cap, eval_max_edges=eval_cap, split_mode=args.split_mode)
         else:

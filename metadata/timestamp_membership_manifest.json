@@ -1,0 +1,331 @@
+{
+  "protocol1": {
+    "Edge-IIoTset": {
+      "archived_dir": "EdgeIIoTset_v13_10m",
+      "strict_global_order": false,
+      "overlap_tv": 0,
+      "overlap_vt": 0,
+      "overlap_tt": 0,
+      "splits": {
+        "train": {
+          "count": 3248,
+          "min": 10.0,
+          "max": 86210.0,
+          "is_sorted": true,
+          "unique": 3248
+        },
+        "val": {
+          "count": 636,
+          "min": 420.0,
+          "max": 86290.0,
+          "is_sorted": true,
+          "unique": 636
+        },
+        "test": {
+          "count": 794,
+          "min": 500.0,
+          "max": 86390.0,
+          "is_sorted": true,
+          "unique": 794
+        }
+      }
+    },
+    "NF-UNSW-NB15": {
+      "archived_dir": "NFUNSW_NB15_clean_10s",
+      "strict_global_order": true,
+      "overlap_tv": 0,
+      "overlap_vt": 0,
+      "overlap_tt": 0,
+      "splits": {
+        "train": {
+          "count": 5158,
+          "min": 1421927370.0,
+          "max": 1424227610.0,
+          "is_sorted": true,
+          "unique": 5158
+        },
+        "val": {
+          "count": 1713,
+          "min": 1424227680.0,
+          "max": 1424245070.0,
+          "is_sorted": true,
+          "unique": 1713
+        },
+        "test": {
+          "count": 1714,
+          "min": 1424245140.0,
+          "max": 1424262560.0,
+          "is_sorted": true,
+          "unique": 1714
+        }
+      }
+    },
+    "NF-BoT-IoT": {
+      "archived_dir": "NFBoTIoT_v13_10m",
+      "strict_global_order": false,
+      "overlap_tv": 0,
+      "overlap_vt": 0,
+      "overlap_tt": 0,
+      "splits": {
+        "train": {
+          "count": 5160,
+          "min": 1526344030.0,
+          "max": 1529381700.0,
+          "is_sorted": true,
+          "unique": 5160
+        },
+        "val": {
+          "count": 1013,
+          "min": 1526344640.0,
+          "max": 1529381760.0,
+          "is_sorted": true,
+          "unique": 1013
+        },
+        "test": {
+          "count": 1288,
+          "min": 1526344150.0,
+          "max": 1529381830.0,
+          "is_sorted": true,
+          "unique": 1288
+        }
+      }
+    },
+    "NF-ToN-IoT": {
+      "archived_dir": "NFToNIoT_v13_10m",
+      "strict_global_order": false,
+      "overlap_tv": 0,
+      "overlap_vt": 0,
+      "overlap_tt": 0,
+      "splits": {
+        "train": {
+          "count": 22841,
+          "min": 1556028590.0,
+          "max": 1556549090.0,
+          "is_sorted": true,
+          "unique": 22841
+        },
+        "val": {
+          "count": 4474,
+          "min": 1556029020.0,
+          "max": 1556549110.0,
+          "is_sorted": true,
+          "unique": 4474
+        },
+        "test": {
+          "count": 5583,
+          "min": 1556029100.0,
+          "max": 1556549150.0,
+          "is_sorted": true,
+          "unique": 5583
+        }
+      }
+    },
+    "NF-CSE-CIC-IDS2018": {
+      "archived_dir": "NFCSE_CICIDS2018_v13_10m",
+      "strict_global_order": false,
+      "overlap_tv": 0,
+      "overlap_vt": 0,
+      "overlap_tt": 0,
+      "splits": {
+        "train": {
+          "count": 25367,
+          "min": 1518611280.0,
+          "max": 1520020980.0,
+          "is_sorted": true,
+          "unique": 25367
+        },
+        "val": {
+          "count": 4968,
+          "min": 1518611360.0,
+          "max": 1520021010.0,
+          "is_sorted": true,
+          "unique": 4968
+        },
+        "test": {
+          "count": 6257,
+          "min": 1518611370.0,
+          "max": 1520021060.0,
+          "is_sorted": true,
+          "unique": 6257
+        }
+      }
+    }
+  },
+  "protocol2": {
+    "Edge-IIoTset": {
+      "archived_dir": "EdgeIIoTset_uncapped_10s",
+      "split_meta": {
+        "split_protocol": "block_1h_30_15_15",
+        "block_windows": 360,
+        "purge_windows_per_boundary": 6,
+        "num_blocks": 14,
+        "total_windows": 4757,
+        "train_count": 2299,
+        "purge1_count": 84,
+        "val_count": 1110,
+        "purge2_count": 84,
+        "test_count": 1180
+      },
+      "splits": {
+        "train": {
+          "count": 2299,
+          "min": 0.0,
+          "max": 85990.0,
+          "is_sorted": true
+        },
+        "val": {
+          "count": 1110,
+          "min": 5320.0,
+          "max": 86230.0,
+          "is_sorted": true
+        },
+        "test": {
+          "count": 1180,
+          "min": 6510.0,
+          "max": 86390.0,
+          "is_sorted": true
+        }
+      }
+    },
+    "NF-UNSW-NB15": {
+      "archived_dir": "NFUNSW_NB15_uncapped_10s",
+      "split_meta": {
+        "split_protocol": "block_1h_30_15_15",
+        "block_windows": 360,
+        "purge_windows_per_boundary": 6,
+        "num_blocks": 24,
+        "total_windows": 8597,
+        "train_count": 4155,
+        "purge1_count": 144,
+        "val_count": 2006,
+        "purge2_count": 144,
+        "test_count": 2148
+      },
+      "splits": {
+        "train": {
+          "count": 4155,
+          "min": 1421927370.0,
+          "max": 1424260920.0,
+          "is_sorted": true
+        },
+        "val": {
+          "count": 2006,
+          "min": 1421929230.0,
+          "max": 1424261720.0,
+          "is_sorted": true
+        },
+        "test": {
+          "count": 2148,
+          "min": 1421930130.0,
+          "max": 1424262560.0,
+          "is_sorted": true
+        }
+      }
+    },
+    "NF-BoT-IoT": {
+      "archived_dir": "NFBoTIoT_uncapped_10s",
+      "split_meta": {
+        "split_protocol": "block_1h_30_15_15",
+        "block_windows": 360,
+        "purge_windows_per_boundary": 6,
+        "num_blocks": 22,
+        "total_windows": 7589,
+        "train_count": 3668,
+        "purge1_count": 129,
+        "val_count": 1771,
+        "purge2_count": 128,
+        "test_count": 1893
+      },
+      "splits": {
+        "train": {
+          "count": 3668,
+          "min": 1526344030.0,
+          "max": 1529381680.0,
+          "is_sorted": true
+        },
+        "val": {
+          "count": 1771,
+          "min": 1526346080.0,
+          "max": 1529381780.0,
+          "is_sorted": true
+        },
+        "test": {
+          "count": 1893,
+          "min": 1526346980.0,
+          "max": 1529381830.0,
+          "is_sorted": true
+        }
+      }
+    },
+    "NF-ToN-IoT": {
+      "archived_dir": "NFToNIoT_uncapped_10s",
+      "split_meta": {
+        "split_protocol": "block_1h_30_15_15",
+        "block_windows": 360,
+        "purge_windows_per_boundary": 6,
+        "num_blocks": 93,
+        "total_windows": 33457,
+        "train_count": 16171,
+        "purge1_count": 558,
+        "val_count": 7807,
+        "purge2_count": 558,
+        "test_count": 8363
+      },
+      "splits": {
+        "train": {
+          "count": 16171,
+          "min": 1556028590.0,
+          "max": 1556546910.0,
+          "is_sorted": true
+        },
+        "val": {
+          "count": 7807,
+          "min": 1556030390.0,
+          "max": 1556547910.0,
+          "is_sorted": true
+        },
+        "test": {
+          "count": 8363,
+          "min": 1556031290.0,
+          "max": 1556549150.0,
+          "is_sorted": true
+        }
+      }
+    },
+    "NF-CSE-CIC-IDS2018": {
+      "archived_dir": "NFCSE_CICIDS2018_uncapped_10s",
+      "split_meta": {
+        "split_protocol": "block_1h_30_15_15",
+        "block_windows": 360,
+        "purge_windows_per_boundary": 6,
+        "num_blocks": 104,
+        "total_windows": 37214,
+        "train_count": 17987,
+        "purge1_count": 624,
+        "val_count": 8683,
+        "purge2_count": 624,
+        "test_count": 9296
+      },
+      "splits": {
+        "train": {
+          "count": 17987,
+          "min": 1518611280.0,
+          "max": 1520020370.0,
+          "is_sorted": true
+        },
+        "val": {
+          "count": 8683,
+          "min": 1518613080.0,
+          "max": 1520020740.0,
+          "is_sorted": true
+        },
+        "test": {
+          "count": 9296,
+          "min": 1518613980.0,
+          "max": 1520021060.0,
+          "is_sorted": true
+        }
+      }
+    }
+  }
+}

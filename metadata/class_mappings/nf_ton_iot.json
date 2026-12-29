@@ -1,0 +1,26 @@
+{
+  "class_names": [
+    "Backdoor",
+    "Benign",
+    "ddos",
+    "dos",
+    "injection",
+    "mitm",
+    "password",
+    "ransomware",
+    "scanning",
+    "xss"
+  ],
+  "class_counts": [
+    1167,
+    465,
+    529,
+    378,
+    135,
+    18,
+    610,
+    24,
+    322,
+    334
+  ]
+}

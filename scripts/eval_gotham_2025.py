@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--graphs_dir", default=os.path.join(ROOT, "datasets", "gotham_10s", "graphs"))
     ap.add_argument("--epochs", type=int, default=30)
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--save_dir", default=None, help="Optional dir to save trained checkpoint (.pt), predictions (.npz), and metrics (.json)")
     args = ap.parse_args()
 
     cnames = json.load(open(os.path.join(args.graphs_dir, "class_names.json")))["class_names"]
@@ -156,6 +157,13 @@ def main():
                 pr_t.append(torch.softmax(lg.float(), dim=-1).cpu().numpy())
         m = compute_metrics(np.concatenate(ys_t), np.concatenate(ps_t), C, cnames, ben_idx, np.concatenate(pr_t))
         print(f"  {mname:14s} ({n_p:6,d}p) | Acc={m['flow_acc']*100:5.2f}% | Macro-F1={m['macro_f1']*100:5.2f}% | FAR={m['far_fpr']*100:5.2f}% | Bin-AUC={m['auc_roc']*100:6.2f}%")
+        if args.save_dir:
+            os.makedirs(args.save_dir, exist_ok=True)
+            slug = mname.lower().replace("-", "_")
+            torch.save({"model_state_dict": best_state, "model": mname, "seed": args.seed, "num_classes": C, "class_names": cnames}, os.path.join(args.save_dir, f"gotham_{slug}_seed{args.seed}.pt"))
+            np.savez_compressed(os.path.join(args.save_dir, f"gotham_{slug}_seed{args.seed}_preds.npz"), y_true=np.concatenate(ys_t), y_pred=np.concatenate(ps_t), y_prob=np.concatenate(pr_t))
+            with open(os.path.join(args.save_dir, f"gotham_{slug}_seed{args.seed}_metrics.json"), "w", encoding="utf-8") as mf:
+                json.dump(m, mf, indent=2)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,16 @@
+{
+  "class_names": [
+    "Benign",
+    "DDoS",
+    "DoS",
+    "Reconnaissance",
+    "Theft"
+  ],
+  "class_counts": [
+    247,
+    18,
+    19,
+    516,
+    7
+  ]
+}

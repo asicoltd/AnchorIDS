@@ -1,0 +1,17 @@
+{
+  "dataset": "NF-UNSW-NB15",
+  "class_names": [
+    "Benign",
+    "Analysis",
+    "Backdoor",
+    "DoS",
+    "Exploits",
+    "Fuzzers",
+    "Generic",
+    "Reconnaissance",
+    "Shellcode",
+    "Worms"
+  ],
+  "num_classes": 10,
+  "benign_idx": 0
+}
